@@ -100,22 +100,18 @@ nav.nav {
 }
 .nav-brand a { display: flex; align-items: center; min-height: 44px; }
 .nav-logo {
-    position: relative;
-    display: block;
+    display: inline-flex;
+    align-items: center;
     flex: none;
-    width: 84px;
-    height: 58px;
-    overflow: hidden; /* el logo nunca sobresale de la barra */
+    height: 60px;
+    width: auto;
 }
-/* El logo es blanco/negro con transparencia, pensado para fondo oscuro: se muestra completo, sin caja.
-   La imagen original trae mucho margen transparente, por eso se recorta con una ventana fija. */
 .nav-logo img {
-    position: absolute;
-    width: 96px;
-    height: 96px;
+    height: 56px;
+    width: auto;
     max-width: none;
-    left: -6px;
-    top: -14px;
+    object-fit: contain;
+    display: block;
     border-radius: 0 !important;
 }
 .sr-only {
