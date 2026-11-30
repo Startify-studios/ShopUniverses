@@ -22,6 +22,7 @@ graphify-out/
 .graphify/
 .gemini/
 .agents/
+.claude/launch.json
 .vscode/
 .idea/
 Thumbs.db
