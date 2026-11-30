@@ -1,0 +1,475 @@
+/* ======================================================
+    REDESIGN.CSS — Rediseño visual 2026 (tienda pública)
+    Se carga DESPUÉS de styles.css, theme.css y spin.css.
+    Solo cambia el aspecto: no altera ids, clases ni scripts.
+    Para revertir: quitar el <link> en partials/head.ejs.
+    ====================================================== */
+
+:root {
+    --font-title: 'Unbounded', 'Horizon', sans-serif;
+    --font-body: 'Manrope', system-ui, sans-serif;
+    --color-text-muted: #b3b3c6;
+    --color-faint: #a0a0b6;
+    --color-danger: #ff8a8a;
+    --radius-card: 24px;
+}
+
+/* Fondo: solo los degradados; las estrellas van en capas animadas (ver más abajo) */
+body {
+    font-family: var(--font-body);
+    line-height: 1.6;
+    background-image:
+        radial-gradient(circle at top, rgba(107, 63, 160, 0.25), transparent 60%),
+        radial-gradient(circle at bottom, rgba(61, 214, 208, 0.12), transparent 55%),
+        linear-gradient(to bottom, var(--color-bg), var(--color-bg-alt));
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+}
+
+/* ---------- Estrellas en movimiento ----------
+   Dos capas fijas con mosaicos repetibles que se desplazan lentamente (deriva) y titilan.
+   El desplazamiento es un múltiplo exacto del mosaico, así el bucle no se nota. */
+body::before,
+body::after {
+    content: "";
+    position: fixed;
+    top: -500px;
+    left: -500px;
+    width: calc(100% + 1000px);
+    height: calc(100% + 1000px);
+    pointer-events: none;
+    z-index: -1;
+    will-change: transform;
+}
+body::before {
+    background-image:
+        radial-gradient(1px 1px at 30px 40px, #fff, transparent),
+        radial-gradient(1px 1px at 120px 90px, #ddd, transparent),
+        radial-gradient(1.5px 1.5px at 200px 30px, #fff, transparent),
+        radial-gradient(1px 1px at 70px 190px, #eee, transparent),
+        radial-gradient(1px 1px at 220px 210px, #fff, transparent);
+    background-size: 250px 250px;
+    animation: stars-drift 160s linear infinite;
+}
+body::after {
+    background-image:
+        radial-gradient(2px 2px at 90px 120px, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 330px 60px, #bff7f4, transparent),
+        radial-gradient(2px 2px at 420px 380px, #fff, transparent),
+        radial-gradient(1.5px 1.5px at 180px 440px, #e4d6ff, transparent);
+    background-size: 500px 500px;
+    animation: stars-drift 100s linear infinite, stars-twinkle 5s ease-in-out infinite alternate;
+}
+@keyframes stars-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to   { transform: translate3d(500px, 500px, 0); }
+}
+@keyframes stars-twinkle {
+    from { opacity: 0.35; }
+    to   { opacity: 1; }
+}
+
+h1, h2, h3, h4 {
+    font-family: var(--font-title);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+}
+h1 { font-size: clamp(2rem, 4.4vw, 3.2rem); }
+h2 { font-size: clamp(1.5rem, 3vw, 2.1rem); }
+h3 { font-size: clamp(1.15rem, 2vw, 1.4rem); }
+
+:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 3px;
+}
+
+a { color: var(--color-accent); }
+
+/* ---------- Contenedores ---------- */
+.container { max-width: 1200px; padding: 0 24px; }
+main.container { padding-bottom: 24px; }
+header.container { padding-top: clamp(32px, 6vw, 56px); padding-bottom: 8px; }
+
+/* ---------- Navegación ---------- */
+nav.nav {
+    background: rgba(7, 7, 13, 0.72);
+    backdrop-filter: blur(14px);
+    padding: 8px 24px;
+    min-height: 68px;
+}
+.nav-brand a { display: flex; align-items: center; min-height: 44px; }
+.nav-logo {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 84px;
+    height: 58px;
+    overflow: hidden; /* el logo nunca sobresale de la barra */
+}
+/* El logo es blanco/negro con transparencia, pensado para fondo oscuro: se muestra completo, sin caja.
+   La imagen original trae mucho margen transparente, por eso se recorta con una ventana fija. */
+.nav-logo img {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    max-width: none;
+    left: -6px;
+    top: -14px;
+    border-radius: 0 !important;
+}
+.sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+.nav-links { gap: 6px; align-items: center; }
+.nav-links a {
+    padding: 10px 16px;
+    min-height: 44px;
+    border-radius: 999px;
+    font-weight: 500;
+    color: var(--color-text-muted) !important;
+    display: inline-flex;
+    align-items: center;
+    transition: background 0.2s, color 0.2s;
+}
+.nav-links a:hover { color: #fff !important; background: rgba(255, 255, 255, 0.07); }
+.nav-links a[aria-current="page"] { color: #fff !important; background: rgba(107, 63, 160, 0.5); }
+.nav-links a.nav-cart {
+    color: #07070d !important;
+    background: var(--color-accent);
+    font-weight: 700;
+    margin-left: 8px;
+}
+.nav-links a.nav-cart:hover { background: #5fe5df; color: #07070d !important; }
+
+@media (max-width: 768px) {
+    nav.nav { padding: 6px 16px; min-height: 60px; }
+    .nav-links { align-items: stretch; }
+    .nav-links a {
+        border-radius: 0;
+        padding: 16px 24px;
+        display: block;
+        color: var(--color-text) !important;
+    }
+    .nav-links a[aria-current="page"] { background: rgba(107, 63, 160, 0.35); }
+    .nav-links a.nav-cart { margin: 12px 16px; border-radius: 999px; text-align: center; }
+}
+
+/* Banner de evento Flash: texto oscuro sobre turquesa sólido (contraste AA) */
+#flash-banner { background: var(--color-accent) !important; color: #07070d !important; }
+
+/* ---------- Botones ---------- */
+button, .btn {
+    font-family: var(--font-body);
+    font-weight: 700;
+    border-radius: 999px;
+    min-height: 48px;
+    padding: 0 26px;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s, color 0.2s;
+}
+button:hover:not(:disabled), .btn:hover { transform: translateY(-2px); }
+button:active:not(:disabled) { transform: translateY(0); }
+button.secondary {
+    background: transparent;
+    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    color: var(--color-text);
+}
+button.secondary:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+
+.btn-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 52px;
+    padding: 0 28px;
+    border-radius: 999px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s, color 0.2s;
+}
+.btn-link:hover { transform: translateY(-2px); }
+.btn-link--primary {
+    background: linear-gradient(135deg, var(--color-primary), var(--color-primary-light));
+    color: #fff;
+    box-shadow: 0 8px 28px rgba(107, 63, 160, 0.55);
+}
+.btn-link--primary:hover { color: #fff; box-shadow: 0 12px 36px rgba(139, 95, 201, 0.7); }
+.btn-link--ghost { border: 1.5px solid rgba(255, 255, 255, 0.28); color: var(--color-text); }
+.btn-link--ghost:hover { border-color: var(--color-accent); color: var(--color-accent); }
+
+/* ---------- Tarjetas ---------- */
+.card {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    padding: 28px;
+    transition: border-color 0.25s, transform 0.25s;
+}
+.card:hover { border-color: var(--color-accent); }
+.producto-card:hover { transform: translateY(-3px); }
+
+/* ---------- Cabeceras con logo (páginas internas) ---------- */
+.hero-header { justify-content: flex-start; gap: 24px; text-align: left; }
+.hero-header > a:first-child { display: none; } /* el logo ya vive en la barra de navegación */
+.hero-header h1 { font-size: clamp(2rem, 4.4vw, 3.2rem) !important; letter-spacing: -0.01em !important; }
+.hero-header p { color: var(--color-text-muted); }
+
+/* ---------- HOME ---------- */
+.eyebrow {
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+    font-weight: 700;
+}
+.home-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 48px;
+    padding: clamp(24px, 6vw, 64px) 0 clamp(32px, 5vw, 56px);
+}
+.home-hero__copy { flex: 1 1 480px; min-width: 0; }
+.home-hero__copy h1 { font-size: clamp(2.2rem, 5vw, 4rem); margin: 20px 0 24px; }
+.home-hero__copy h1 span { color: var(--color-accent); }
+.home-hero__lead { font-size: 1.2rem; color: var(--color-text-muted); max-width: 520px; margin: 0 0 36px; }
+.home-hero__cta { display: flex; flex-wrap: wrap; gap: 14px; }
+.home-hero__art { flex: 1 1 340px; min-width: 0; display: flex; justify-content: center; }
+.home-hero__art img { width: 100%; max-width: 460px; height: auto; filter: drop-shadow(0 0 40px rgba(107, 63, 160, 0.45)); }
+
+.trust-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
+    justify-content: space-between;
+    align-items: center;
+    padding: 22px 28px;
+    border-radius: 20px;
+}
+.trust-strip__item { display: flex; align-items: center; gap: 12px; }
+.trust-strip__item svg { flex: none; }
+.trust-strip__item small { display: block; color: var(--color-faint); font-size: 0.88rem; }
+
+.home-paths { display: flex; flex-wrap: wrap; gap: 24px; }
+.home-path { min-width: 0; padding: clamp(24px, 5vw, 44px); display: flex; flex-direction: column; gap: 18px; justify-content: space-between; }
+.home-path h2 { margin: 12px 0 0; }
+.home-path p { color: var(--color-text-muted); margin: 0; }
+.home-path button { align-self: flex-start; }
+.home-path--spin {
+    flex: 1.4 1 480px;
+    background: linear-gradient(135deg, rgba(107, 63, 160, 0.45), rgba(107, 63, 160, 0.08));
+    border-color: rgba(139, 95, 201, 0.5);
+}
+.home-path--spin h2 span { color: var(--color-accent); }
+.home-path--spin button { background: var(--color-accent); color: #07070d; box-shadow: 0 8px 28px rgba(61, 214, 208, 0.35); }
+.home-path--catalog { flex: 1 1 340px; }
+
+/* ---------- Formularios ---------- */
+input, select, textarea { font-family: var(--font-body); }
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--color-accent); outline-offset: 2px; }
+::placeholder { color: var(--color-faint); }
+
+.catalog-toolbar {
+    border-radius: 20px;
+    padding: 16px;
+}
+.catalog-toolbar input,
+.catalog-toolbar select,
+.su-input {
+    height: 48px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    padding: 0 16px;
+    font-size: 1rem;
+}
+
+#checkout-form input:not([type="radio"]):not([type="checkbox"]),
+#checkout-form select,
+#checkout-form textarea,
+#coupon-input {
+    min-height: 50px;
+    border-radius: 14px !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    padding: 0 16px !important;
+    font-size: 1rem;
+}
+#checkout-form textarea { padding: 12px 16px !important; }
+#checkout-form input[type="radio"],
+#checkout-form input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--color-accent); margin-top: 4px; }
+#checkout-form label[style*="border:1px solid"] {
+    border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+    border-radius: 16px !important;
+    padding: 16px 18px !important;
+    min-height: 56px;
+}
+#checkout-form label[style*="border:1px solid"]:hover { border-color: rgba(61, 214, 208, 0.6) !important; }
+#checkout-form label[style*="border:1px solid"]:has(input:checked) {
+    border-color: var(--color-accent) !important;
+    background: rgba(61, 214, 208, 0.07);
+}
+#checkout-form { padding: clamp(20px, 4vw, 36px); }
+
+/* ---------- Desplegables (lista de opciones) ----------
+   Usa el selector personalizable del navegador (appearance: base-select).
+   Si el navegador no lo soporta, queda el desplegable nativo con colores oscuros. */
+select option { background: #12101f; color: var(--color-text); }
+
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) { appearance: base-select; }
+
+    select { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    select::picker-icon { color: var(--color-accent); transition: transform 0.2s; }
+    select:open::picker-icon { transform: rotate(180deg); }
+
+    ::picker(select) {
+        background: #12101f;
+        border: 1px solid rgba(139, 95, 201, 0.45);
+        border-radius: 16px;
+        padding: 6px;
+        margin-top: 8px;
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
+        max-height: min(360px, 60vh);
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(139, 95, 201, 0.6) transparent;
+        opacity: 0;
+        transform: translateY(-6px);
+        transition: opacity 0.18s ease, transform 0.18s ease, display 0.18s allow-discrete, overlay 0.18s allow-discrete;
+    }
+    ::picker(select):popover-open { opacity: 1; transform: translateY(0); }
+    @starting-style { ::picker(select):popover-open { opacity: 0; transform: translateY(-6px); } }
+
+    select option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 8px 14px;
+        border-radius: 10px;
+        font-family: var(--font-body);
+        font-size: 0.95rem;
+        color: var(--color-text);
+        background: transparent;
+        cursor: pointer;
+        transition: background 0.15s, color 0.15s;
+    }
+    select option:hover,
+    select option:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+    select option:checked { background: rgba(107, 63, 160, 0.55); color: #fff; font-weight: 700; }
+    select option::checkmark { color: var(--color-accent); order: 1; margin-left: auto; }
+}
+
+/* ---------- Catálogo: tarjetas de producto ---------- */
+.producto-card { padding: 14px; gap: 6px; }
+.producto-imagen { border-radius: 16px; }
+.producto-info { padding: 12px 6px 0; }
+.producto-info h3 { font-family: var(--font-body); font-size: 1.05rem; letter-spacing: 0; }
+.producto-info small { color: var(--color-faint); }
+.producto-accion { padding: 0 6px 6px; }
+.cantidad-control button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: none;
+    font-size: 1.2rem;
+}
+.cantidad-control button:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
+.cantidad-control .cantidad { min-width: 28px; font-weight: 700; }
+
+/* ---------- Carrito / Resumen ---------- */
+.layout-sidebar { gap: 32px; }
+#lista-carrito li, #checkout-lines li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--color-border);
+}
+#lista-carrito li:last-child { border-bottom: 0; }
+#btn-ir-checkout, #pay-btn { min-height: 54px; font-size: 1.02rem; }
+#total, #sum-total { font-family: var(--font-title); }
+
+/* ---------- Ruleta ---------- */
+.spin { color: var(--color-text); }
+.spin__layout { gap: 40px; }
+.spin-mode-selector { border-radius: 999px; }
+.spin-tab { min-height: 48px; border-radius: 999px; font-family: var(--font-body); }
+.spin-panel__header { border-radius: var(--radius-card); }
+.spin-panel__title { font-size: 1.25rem; }
+.btn-spin-action { min-height: 58px; border-radius: 999px; font-family: var(--font-body); }
+.spin-list li { border-radius: 14px; padding: 10px 14px; }
+.spin-modal__content { border-radius: var(--radius-card); border-color: rgba(139, 95, 201, 0.6); background: #12101f; }
+.btn-accept { border-radius: 999px; }
+.btn-premium-link { border-radius: 999px; }
+.wheel-wrapper { margin-bottom: 1.5rem; }
+
+/* ---------- Footer ---------- */
+footer.container {
+    margin-top: 48px;
+    margin-bottom: 0; /* sin franja vacía debajo del footer */
+    background: rgba(0, 0, 0, 0.35);
+    border-top: 1px solid var(--color-border) !important;
+    max-width: none;
+    padding-left: max(24px, calc((100% - 1200px) / 2 + 24px));
+    padding-right: max(24px, calc((100% - 1200px) / 2 + 24px));
+    padding-bottom: 28px;
+}
+footer.container a { color: var(--color-text-muted); }
+footer.container a:hover { color: var(--color-accent); }
+footer.container small { color: var(--color-faint); }
+
+/* ---------- Cookies: tarjeta pequeña en una esquina, sin tapar el contenido ---------- */
+#cookie-banner {
+    left: 16px !important;
+    right: auto !important;
+    bottom: 16px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: 340px !important;
+    padding: 14px 16px !important;
+    border-radius: 16px !important;
+    border: 1px solid var(--color-border) !important;
+    background: rgba(13, 13, 26, 0.94) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+#cookie-banner > div { flex-direction: column; align-items: stretch !important; gap: 12px !important; }
+#cookie-banner > div > div:first-child { flex: none !important; min-width: 0 !important; font-size: 0.8rem !important; line-height: 1.5; color: var(--color-text-muted); }
+#cookie-banner strong { color: var(--color-text); }
+#cookie-banner > div > div:last-child { gap: 8px !important; flex-wrap: nowrap !important; }
+#cookie-banner button { flex: 1; min-height: 40px; padding: 0 12px !important; font-size: 0.8rem !important; }
+@media (max-width: 480px) {
+    #cookie-banner { left: 12px !important; right: 12px !important; max-width: none !important; bottom: 12px !important; }
+}
+
+/* ---------- Movimiento reducido ---------- */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    /* Excepción pedida: la deriva de las estrellas es muy lenta (unos 3 px/s) y se mantiene; el titileo sí se apaga */
+    body::before { animation: stars-drift 160s linear infinite !important; }
+    body::after { animation: stars-drift 100s linear infinite !important; opacity: 0.8; }
+    button:hover:not(:disabled), .btn-link:hover, .card:hover { transform: none; }
+}
+
+/* ---------- Móvil ---------- */
+@media (max-width: 768px) {
+    .home-hero__art { display: none; } /* en celular el logo ya está en la barra; no se repite en el hero */
+}
+@media (max-width: 600px) {
+    .container { padding: 0 16px; }
+    .card { padding: 20px; }
+    .producto-card { padding: 12px; }
+    .home-hero { gap: 32px; }
+    .home-hero__cta .btn-link { width: 100%; }
+    .trust-strip { padding: 18px 20px; }
+    header .container > div, header > div { text-align: left !important; }
+}

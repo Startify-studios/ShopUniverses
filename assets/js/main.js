@@ -16,7 +16,7 @@ import {
     await cargarInventario();
     inicializarCarrito();
 
-    console.log("✔ App inicializada");
+    console.log("App inicializada");
     console.log("Inventario:", getInventario());
     console.log("Carrito:", getItemsCarrito());
 })();
