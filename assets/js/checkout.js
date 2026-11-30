@@ -61,6 +61,48 @@ function syncDeliveryFields() {
     const el = document.getElementById(id);
     if (el) el.required = !isPickup;
   }
+
+  const waOption = document.getElementById("payment-option-whatsapp");
+  const waRadio = document.getElementById("pm-whatsapp");
+  if (waOption) waOption.style.display = isPickup ? "flex" : "none";
+  if (waRadio) {
+    waRadio.disabled = !isPickup;
+    if (!isPickup && waRadio.checked) {
+      const wompiRadio = document.getElementById("pm-wompi");
+      const manualRadio = document.getElementById("pm-manual");
+      if (wompiRadio && !wompiRadio.disabled) wompiRadio.checked = true;
+      else if (manualRadio) manualRadio.checked = true;
+    }
+  }
+}
+
+function syncPaymentAvailability(total) {
+  const form = document.getElementById("checkout-form");
+  const wompiMin = Number(form?.dataset?.wompiMin) || 15000;
+  const wompiRadio = document.getElementById("pm-wompi");
+  const wompiOption = document.getElementById("payment-option-wompi");
+  const wompiNote = document.getElementById("wompi-min-note");
+  const manualRadio = document.getElementById("pm-manual");
+  if (!wompiRadio || !wompiOption) return;
+
+  const belowMin = total > 0 && total < wompiMin;
+  wompiRadio.disabled = belowMin;
+  wompiOption.style.opacity = belowMin ? "0.55" : "1";
+  wompiOption.style.cursor = belowMin ? "not-allowed" : "pointer";
+
+  if (wompiNote) {
+    if (belowMin) {
+      wompiNote.style.display = "block";
+      wompiNote.textContent = `Disponible para pedidos desde ${fmtCOP(wompiMin)} (te faltan ${fmtCOP(wompiMin - total)}). Para montos menores paga sin comisión por Transferencia directa.`;
+    } else {
+      wompiNote.style.display = "none";
+      wompiNote.textContent = "";
+    }
+  }
+
+  if (belowMin && wompiRadio.checked && manualRadio) {
+    manualRadio.checked = true;
+  }
 }
 
 function renderSummary() {
@@ -129,6 +171,7 @@ function renderSummary() {
       ? "Gratis"
       : fmtCOP(shipping);
   document.getElementById("sum-total").textContent = fmtCOP(total);
+  syncPaymentAvailability(total);
 
   const freeEl = document.getElementById("sum-free");
   if (freeEl) {

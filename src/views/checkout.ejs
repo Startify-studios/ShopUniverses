@@ -10,7 +10,7 @@
 <main class="container section">
     <div class="layout-sidebar">
 
-        <form id="checkout-form" class="card" style="display:flex; flex-direction:column; gap:16px;" novalidate>
+        <form id="checkout-form" data-wompi-min="<%= typeof wompiMinOrder !== 'undefined' ? wompiMinOrder : 15000 %>" class="card" style="display:flex; flex-direction:column; gap:16px;" novalidate>
             <h3>1. Datos de contacto y entrega</h3>
 
             <div style="display:flex; flex-direction:column; gap:10px;">
@@ -25,8 +25,8 @@
                 <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
                     <input type="radio" name="deliveryMethod" value="entrega_personal">
                     <div>
-                        <strong>Entrega en persona (sin costo de envío)</strong><br>
-                        <small>Acordamos la entrega directamente contigo. Costo de envío: $ 0.</small>
+                        <strong>Entrega en persona en Medellín (sin costo de envío)</strong><br>
+                        <small>Disponible para Medellín y Área Metropolitana. Costo de envío: $ 0. Agendamos la entrega contigo por WhatsApp.</small>
                     </div>
                 </label>
             </div>
@@ -86,27 +86,28 @@
 
             <h3>2. Método de pago</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
-                <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
-                    <input type="radio" name="paymentMethod" value="wompi" <%= wompiEnabled ? 'checked' : '' %>>
+                <label id="payment-option-wompi" style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
+                    <input id="pm-wompi" type="radio" name="paymentMethod" value="wompi" <%= wompiEnabled ? 'checked' : '' %>>
                     <div>
                         <strong>Wompi Bancolombia (Nequi, PSE, Tarjetas)</strong><br>
-                        <small>Pago cifrado en pasarela certificada PCI-DSS Nivel 1.<%= !wompiEnabled ? ' (Modo preparación)' : (typeof isWompiSandbox !== 'undefined' && isWompiSandbox ? ' (Modo Pruebas Sandbox - sin cobro real)' : '') %></small>
+                        <small>Pago cifrado en pasarela certificada PCI-DSS Nivel 1. Disponible desde $ <%= (typeof wompiMinOrder !== 'undefined' ? wompiMinOrder : 15000).toLocaleString('es-CO') %> sin comisión extra.<%= !wompiEnabled ? ' (Modo preparación)' : (typeof isWompiSandbox !== 'undefined' && isWompiSandbox ? ' (Modo Pruebas Sandbox - sin cobro real)' : '') %></small>
+                        <small id="wompi-min-note" style="display:none; color:var(--color-accent); margin-top:4px;"></small>
                     </div>
                 </label>
 
                 <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
-                    <input type="radio" name="paymentMethod" value="manual" <%= !wompiEnabled ? 'checked' : '' %>>
+                    <input id="pm-manual" type="radio" name="paymentMethod" value="manual" <%= !wompiEnabled ? 'checked' : '' %>>
                     <div>
                         <strong>Transferencia Nequi / Bancolombia directa</strong><br>
-                        <small>0% de comisión adicional. Recibes tu código y envías comprobante.</small>
+                        <small>0% de comisión adicional para cualquier monto. Recibes tu código y envías comprobante.</small>
                     </div>
                 </label>
 
-                <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
-                    <input type="radio" name="paymentMethod" value="whatsapp">
+                <label id="payment-option-whatsapp" style="display:none; align-items:flex-start; gap:10px; cursor:pointer; padding:10px; border:1px solid var(--color-border); border-radius:8px;">
+                    <input id="pm-whatsapp" type="radio" name="paymentMethod" value="whatsapp" disabled>
                     <div>
-                        <strong>Acordar por WhatsApp</strong><br>
-                        <small>Generamos tu orden formal y continuamos el cierre por WhatsApp.</small>
+                        <strong>Acordar pago y entrega por WhatsApp (Medellín)</strong><br>
+                        <small>Generamos tu orden formal y coordinamos el pago y la entrega en persona por WhatsApp.</small>
                     </div>
                 </label>
             </div>

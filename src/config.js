@@ -65,6 +65,7 @@ export const config = {
     privateKey: env.WOMPI_PRIVATE_KEY || '',
     integritySecret: env.WOMPI_INTEGRITY_SECRET || '',
     eventsSecret: env.WOMPI_EVENTS_SECRET || '',
+    minOrderCop: Number(env.WOMPI_MIN_ORDER_COP || 15000),
   },
 
   // Notificaciones por correo (EmailJS REST API desde servidor)

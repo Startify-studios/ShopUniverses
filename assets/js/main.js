@@ -78,11 +78,23 @@ function initAdminAccess() {
     const closeBtn = document.getElementById("btn-close-admin-modal");
     if (!modal) return;
 
+    const resetModalForm = () => {
+        const form = modal.querySelector("form");
+        if (form) form.reset();
+        const passInput = document.getElementById("modal-admin-password");
+        if (passInput) passInput.type = "password";
+        modal.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+            btn.textContent = "Ver";
+        });
+    };
+
     const open = () => {
+        resetModalForm();
         modal.style.display = "flex";
         modal.querySelector('input[name="email"]')?.focus();
     };
     const close = () => {
+        resetModalForm();
         modal.style.display = "none";
     };
 

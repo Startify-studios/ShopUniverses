@@ -205,13 +205,14 @@ export function verifySessionToken(token) {
 }
 
 function cookieAttrs(maxAgeSec) {
-  return `Path=/; Max-Age=${maxAgeSec}; HttpOnly; SameSite=Lax${config.isProd ? '; Secure' : ''}`;
+  const maxAgePart = typeof maxAgeSec === 'number' ? `; Max-Age=${maxAgeSec}` : '';
+  return `Path=/${maxAgePart}; HttpOnly; SameSite=Lax${config.isProd ? '; Secure' : ''}`;
 }
 
-/** Inicia la sesión administrativa escribiendo la cookie firmada HttpOnly. */
+/** Inicia la sesión administrativa escribiendo la cookie firmada HttpOnly (sesión de navegador). */
 export function startAdminSession(res, email) {
   const token = createSessionToken(email);
-  res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttrs(SESSION_TTL_MS / 1000)}`);
+  res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttrs(null)}`);
   return token;
 }
 
