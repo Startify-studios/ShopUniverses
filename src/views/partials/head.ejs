@@ -2,7 +2,7 @@
   const pageTitle = title ? `${title} | ${store.name}` : store.name;
   const pageDesc = locals.metaDescription || locals.seo?.description || `${store.name} - Tienda online en Colombia.`;
   const canonicalUrl = locals.seo?.canonicalUrl || '';
-  const ogImage = locals.seo?.ogImage || '/assets/img/perfil/2.webp';
+  const ogImage = locals.seo?.ogImage || '/assets/img/og-image-1200x630.png';
   const shouldNoIndex = Boolean(locals.noindex || locals.seo?.noindex);
   const storeLdJson = JSON.stringify({
     '@context': 'https://schema.org',
@@ -54,12 +54,16 @@
     <meta name="twitter:title" content="<%= pageTitle %>">
     <meta name="twitter:description" content="<%= pageDesc %>">
     <meta name="twitter:image" content="<%= ogImage %>">
+    <meta name="theme-color" content="#07070D">
 
     <script type="application/ld+json"><%- storeLdJson %></script>
 
     <link rel="icon" href="/assets/img/favicon/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="16x16" href="/assets/img/favicon/favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon/favicon-32x32.png">
-    <link rel="apple-touch-icon" href="/assets/img/favicon/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="/assets/img/favicon/favicon-48x48.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/img/favicon/apple-touch-icon.png">
+    <link rel="manifest" href="/assets/img/favicon/site.webmanifest">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

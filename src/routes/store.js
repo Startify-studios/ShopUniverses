@@ -88,7 +88,7 @@ router.use(
       origin,
       canonicalUrl: `${origin}${cleanPath}`,
       description: DEFAULT_SEO_DESC,
-      ogImage: `${origin}/assets/img/perfil/2.webp`,
+      ogImage: `${origin}/assets/img/og-image-1200x630.png`,
       noindex: false,
     };
     next();
