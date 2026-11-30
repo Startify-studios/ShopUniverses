@@ -3,7 +3,6 @@ import {
     getItemsCarrito,
     getTotal,
     cancelarCompraCompleta,
-    enviarPedidoWhatsApp,
     eliminarItem
 } from "./carrito.js";
 
@@ -102,14 +101,6 @@ async function cancelarCompra() {
     if (btn) { btn.disabled = false; btn.textContent = "Vaciar Carrito"; }
 }
 
-function enviarPedidoWA() {
-    if (getItemsCarrito().length === 0) {
-        alert("El carrito está vacío");
-        return;
-    }
-    enviarPedidoWhatsApp("573207096148");
-}
-
 /**************************************************
  * INIT — conectar todo via addEventListener
  * NUNCA usar onclick inline con type="module"
@@ -127,9 +118,6 @@ async function init() {
             }
             window.location.href = "/checkout";
         });
-
-    document.getElementById("btn-enviar-wa")
-        ?.addEventListener("click", enviarPedidoWA);
 
     document.getElementById("btn-vaciar")
         ?.addEventListener("click", cancelarCompra);

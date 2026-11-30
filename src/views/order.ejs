@@ -58,15 +58,30 @@
                 <button type="button" class="secondary">Actualizar estado</button>
             </a>
         <% } else { %>
-            <h2>Instrucciones de pago</h2>
+            <%
+              const isPickupOrder = order.deliveryMethod === 'entrega_personal';
+              const waSummaryItems = (order.items || []).map(function (it) { return `${it.qty}x ${it.nombre}`; }).join(', ');
+              const waTextPending = isPickupOrder
+                ? `Hola ShopUniverses, confirmo mi pedido ${order.code} (${waSummaryItems}) por ${fmtCOP(order.total)} con entrega en persona en Medellín. Quedo atento para agendar la entrega.`
+                : `Hola ShopUniverses, confirmo mi pedido ${order.code} por ${fmtCOP(order.total)}`;
+            %>
+            <h2><%= order.paymentMethod === 'whatsapp' ? 'Agenda tu entrega en Medellín por WhatsApp' : 'Instrucciones de pago' %></h2>
+            <% if (order.paymentMethod === 'whatsapp') { %>
+            <p style="margin:10px 0; color:var(--color-text-muted);">
+                Tu pedido con <strong>entrega en persona en Medellín ($ 0 envío)</strong> quedó registrado y tu inventario está reservado hasta el <%= fmtDate(order.expiresAt) %>.
+            </p>
+            <% } else { %>
             <p style="margin:10px 0; white-space:pre-line;"><%= settings?.manualPaymentInfo || 'Transferencia Nequi o Bancolombia.' %></p>
+            <% } %>
             <p style="margin:10px 0;"><strong>Total a pagar: <%= fmtCOP(order.total) %></strong></p>
+            <% if (order.paymentMethod !== 'whatsapp') { %>
             <p style="margin:0 0 16px; color:var(--color-text-muted); font-size:0.9rem;">
                 Reservamos tus productos hasta el <%= fmtDate(order.expiresAt) %>.
             </p>
+            <% } %>
             <% if (settings?.whatsapp) { %>
-            <a target="_blank" rel="noopener noreferrer" href="https://wa.me/<%= settings.whatsapp %>?text=<%= encodeURIComponent('Hola ShopUniverses, confirmo mi pedido ' + order.code + ' por ' + fmtCOP(order.total)) %>" style="text-decoration:none;">
-                <button type="button">Enviar comprobante por WhatsApp</button>
+            <a target="_blank" rel="noopener noreferrer" href="https://wa.me/<%= settings.whatsapp %>?text=<%= encodeURIComponent(waTextPending) %>" style="text-decoration:none;">
+                <button type="button"><%= isPickupOrder ? 'Agendar entrega en Medellín por WhatsApp' : 'Enviar comprobante por WhatsApp' %></button>
             </a>
             <% } %>
         <% } %>
@@ -75,8 +90,18 @@
     <section class="card" style="border-color:var(--color-accent);">
         <h2>¡Pago recibido!</h2>
         <p style="color:var(--color-text-muted);">
-            Confirmamos tu pago<%= order.paymentRef ? ` (Ref: ${order.paymentRef})` : '' %>. Estamos alistando tu pedido para envío.
+            Confirmamos tu pago<%= order.paymentRef ? ` (Ref: ${order.paymentRef})` : '' %>. <%= order.deliveryMethod === 'entrega_personal' ? 'Ya puedes agendar tu entrega en persona en Medellín por WhatsApp.' : 'Estamos alistando tu pedido para envío.' %>
         </p>
+        <% if (order.deliveryMethod === 'entrega_personal' && settings?.whatsapp) {
+          const waItemsPaid = (order.items || []).map(function (it) { return `${it.qty}x ${it.nombre}`; }).join(', ');
+          const waTextPaid = `Hola ShopUniverses, ya pagué mi pedido ${order.code} (${waItemsPaid}) por ${fmtCOP(order.total)}. Quiero agendar mi entrega en persona en Medellín.`;
+        %>
+        <div style="margin-top:14px;">
+            <a target="_blank" rel="noopener noreferrer" href="https://wa.me/<%= settings.whatsapp %>?text=<%= encodeURIComponent(waTextPaid) %>" style="text-decoration:none;">
+                <button type="button">Agendar entrega en Medellín por WhatsApp</button>
+            </a>
+        </div>
+        <% } %>
     </section>
     <% } else if (order.status === 'enviado') { %>
     <section class="card" style="border-color:var(--color-accent);">

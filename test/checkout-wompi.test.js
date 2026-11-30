@@ -422,30 +422,64 @@ test('Blindaje Wompi: coherencia de entorno, moneda, teléfono y protección con
   assert.equal(stockOf('11-minas-bts'), stockBefore);
 });
 
-test('Modalidad entrega en persona: envío $0 sin requerir dirección y firma Wompi exacta', async () => {
+test('Modalidad entrega en persona: mínimo $15.000 en Wompi, envío $0 y WhatsApp solo en entrega personal', async () => {
+  const pickupCustomer = {
+    name: 'Camila Torres',
+    email: 'camila@ejemplo.com',
+    phone: '3001234567',
+    acceptTerms: true,
+  };
+
+  // Wompi debajo de $15.000 se rechaza con 400
+  const lowWompi = await post('/api/orders', {
+    paymentMethod: 'wompi',
+    deliveryMethod: 'entrega_personal',
+    customer: pickupCustomer,
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+  });
+  assert.equal(lowWompi.status, 400);
+
+  // Debajo de $15.000 sí permite WhatsApp en entrega personal (Medellín) con envío $0
+  const waPickup = await post('/api/orders', {
+    paymentMethod: 'whatsapp',
+    deliveryMethod: 'entrega_personal',
+    customer: pickupCustomer,
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+  });
+  assert.equal(waPickup.status, 201);
+  const waData = await waPickup.json();
+  assert.equal(waData.order.deliveryMethod, 'entrega_personal');
+  assert.equal(waData.order.shipping, 0);
+  assert.equal(waData.order.total, 3000);
+
+  // WhatsApp con envío nacional se rechaza con 400
+  const waShip = await post('/api/orders', {
+    paymentMethod: 'whatsapp',
+    deliveryMethod: 'envio',
+    customer: validCustomer(),
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+  });
+  assert.equal(waShip.status, 400);
+
+  // Wompi desde $15.000 con entrega personal funciona con envío $0 y firma exacta
   const res = await post('/api/orders', {
     paymentMethod: 'wompi',
     deliveryMethod: 'entrega_personal',
-    customer: {
-      name: 'Camila Torres',
-      email: 'camila@ejemplo.com',
-      phone: '3001234567',
-      acceptTerms: true,
-    },
-    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+    customer: pickupCustomer,
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 5, origen: 'catalogo' }],
   });
   assert.equal(res.status, 201);
   const { order, wompi } = await res.json();
   assert.equal(order.deliveryMethod, 'entrega_personal');
   assert.equal(order.shipping, 0);
-  assert.equal(order.total, 3000);
-  assert.equal(wompi.amountInCents, 300000);
+  assert.equal(order.total, 15000);
+  assert.equal(wompi.amountInCents, 1500000);
 
   const badDelivery = await post('/api/orders', {
     paymentMethod: 'wompi',
     deliveryMethod: 'dron',
     customer: validCustomer(),
-    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 5, origen: 'catalogo' }],
   });
   assert.equal(badDelivery.status, 400);
 });

@@ -147,6 +147,12 @@ export async function createOrder({
   if (!['envio', 'entrega_personal'].includes(deliveryMethod)) {
     throw new InventoryError('Modalidad de entrega inválida.', 400);
   }
+  if (paymentMethod === 'whatsapp' && deliveryMethod !== 'entrega_personal') {
+    throw new InventoryError(
+      'Acordar por WhatsApp está disponible únicamente para entrega en persona en Medellín.',
+      400,
+    );
+  }
   if (!Array.isArray(rawCartItems) || rawCartItems.length === 0) {
     throw new InventoryError('El carrito está vacío.', 400);
   }
@@ -323,6 +329,14 @@ export async function createOrder({
           ? 0
           : flatShip;
     const total = netSubtotal + shipping;
+
+    const wompiMin = Number(config.wompi.minOrderCop) || 0;
+    if (paymentMethod === 'wompi' && wompiMin > 0 && total < wompiMin) {
+      throw new InventoryError(
+        `El pago con Wompi está disponible para pedidos desde $ ${wompiMin.toLocaleString('es-CO')} COP. Para montos menores elige Transferencia Nequi / Bancolombia directa.`,
+        400,
+      );
+    }
 
     // 6. Todas las escrituras al final de la transacción
     for (const upd of missingUpdates) {

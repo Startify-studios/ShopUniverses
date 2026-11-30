@@ -22,6 +22,7 @@ graphify-out/
 .graphify/
 .gemini/
 .agents/
+.claude/
 .claude/launch.json
 .vscode/
 .idea/

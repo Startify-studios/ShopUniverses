@@ -186,6 +186,7 @@ router.get('/checkout', (req, res) => {
     noindex: true,
     departments: DEPARTMENTS,
     wompiEnabled,
+    wompiMinOrder: Number(config.wompi.minOrderCop) || 15000,
     isWompiSandbox: wompiEnabled && getWompiEnv() === 'sandbox',
     settings: res.locals.storeSettings,
   });
