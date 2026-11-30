@@ -56,7 +56,7 @@ async function initSpin() {
   try {
     await cargarInventario();
   } catch (err) {
-    updateStatus("❌ Error cargando catálogo: " + err.message);
+    updateStatus("Error cargando catálogo: " + err.message);
     return;
   }
 
@@ -202,12 +202,12 @@ async function spinWheel() {
   const productos = getProductosDisponibles(mode);
 
   if (productos.length === 0) {
-    updateStatus("⚠️ Sin productos disponibles para girar.");
+    updateStatus("Sin productos disponibles para girar.");
     return;
   }
 
   SPIN_STATE.isSpinning = true;
-  updateStatus("🎲 Girando...");
+  updateStatus("Girando...");
   updateUI();
 
   try {
@@ -218,7 +218,7 @@ async function spinWheel() {
     }
   } catch (err) {
     SPIN_STATE.isSpinning = false;
-    updateStatus("❌ " + (err.message || "No se pudo iniciar la ruleta"));
+    updateStatus(err.message || "No se pudo iniciar la ruleta");
     updateUI();
     return;
   }
@@ -227,7 +227,7 @@ async function spinWheel() {
   const winner = session.serverPrizes[prizeIndex];
   if (!winner) {
     SPIN_STATE.isSpinning = false;
-    updateStatus("❌ Sesión inválida. Reinicia la ruleta.");
+    updateStatus("Sesión inválida. Reinicia la ruleta.");
     updateUI();
     return;
   }
@@ -269,7 +269,7 @@ function finalizeSpin(producto) {
 
   session.girosRestantes--;
 
-  updateStatus(`🎁 Ganaste: ${producto.nombre}`);
+  updateStatus(`Ganaste: ${producto.nombre}`);
   updateUI();
 
   if (session.girosRestantes === 0) {
@@ -411,7 +411,7 @@ function resetActualMode() {
   SPIN_STATE.isSpinning = false;
   SPIN_STATE.lastCompletedMode = null;
 
-  updateStatus("🔄 Puedes girar de nuevo");
+  updateStatus("Puedes girar de nuevo");
   updateUI();
   drawWheel(mode);
 
@@ -441,7 +441,7 @@ async function aceptarPremios() {
     SPIN_STATE.isSpinning = false;
     SPIN_STATE.lastCompletedMode = null;
 
-    updateStatus("✅ Premios agregados al carrito");
+    updateStatus("Premios agregados al carrito");
     updateUI();
     drawWheel(SPIN_STATE.currentMode);
 
@@ -452,7 +452,7 @@ async function aceptarPremios() {
 
     closeModal();
   } catch (err) {
-    updateStatus("❌ " + (err.message || "Error al confirmar los premios"));
+    updateStatus(err.message || "Error al confirmar los premios");
     session.spinToken = null;
     session.serverPrizes = [];
     session.premiosTemporales = [];

@@ -158,14 +158,14 @@ async function handleApplyCoupon() {
     appliedCoupon = res;
     if (msgEl) {
       msgEl.style.color = "var(--color-accent)";
-      msgEl.textContent = `✔ Cupón ${res.code} aplicado (${res.remainingUses} usos disponibles).`;
+      msgEl.textContent = `Cupón ${res.code} aplicado (${res.remainingUses} usos disponibles).`;
     }
     renderSummary();
   } catch (err) {
     appliedCoupon = null;
     if (msgEl) {
       msgEl.style.color = "#ff7a7a";
-      msgEl.textContent = "✖ " + (err.message || "Cupón inválido");
+      msgEl.textContent = err.message || "Cupón inválido";
     }
     renderSummary();
   }

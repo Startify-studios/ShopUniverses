@@ -29,7 +29,7 @@ function renderCarrito() {
     if (items.length === 0) {
         ul.innerHTML = `
         <li style="text-align:center; padding:40px; color:var(--color-text-muted);">
-            El carrito está orbitando vacío... 🚀
+            El carrito está orbitando vacío...
         </li>`;
     } else {
         items.forEach((item, index) => {
@@ -43,7 +43,7 @@ function renderCarrito() {
             const esProductoSpin = item.tipo === "producto" && item.origen === "spin";
 
             let etiqueta = "Producto";
-            if (esPaqueteSpin)  etiqueta = "🎡 Paquete Spin";
+            if (esPaqueteSpin)  etiqueta = "Paquete Spin";
             if (esProductoSpin) etiqueta = "Premio Spin";
 
             // Productos individuales del spin NO tienen botón —
@@ -63,9 +63,9 @@ function renderCarrito() {
             if (mostrarBoton) {
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.textContent = "✕";
+                btn.textContent = "Quitar";
                 btn.className = "secondary";
-                btn.style.padding = "5px 10px";
+                btn.style.padding = "5px 14px";
                 btn.addEventListener("click", async (e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -73,8 +73,8 @@ function renderCarrito() {
                     btn.textContent = "...";
                     await eliminarItem(index);
                     log(esPaqueteSpin
-                        ? "🎡 Paquete spin eliminado y stock restaurado"
-                        : "✕ Producto eliminado del carrito");
+                        ? "Paquete spin eliminado y stock restaurado"
+                        : "Producto eliminado del carrito");
                     renderCarrito();
                 });
                 li.querySelector(".flex").appendChild(btn);
@@ -96,7 +96,7 @@ async function cancelarCompra() {
 
     await cancelarCompraCompleta();
 
-    log("❌ Compra cancelada y stock restaurado");
+    log("Compra cancelada y stock restaurado");
     renderCarrito();
 
     if (btn) { btn.disabled = false; btn.textContent = "Vaciar Carrito"; }

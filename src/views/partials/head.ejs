@@ -61,17 +61,21 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon/favicon-32x32.png">
     <link rel="apple-touch-icon" href="/assets/img/favicon/apple-touch-icon.png">
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;family=Unbounded:wght@500;700&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/assets/css/styles.css">
     <link rel="stylesheet" href="/assets/css/theme.css">
     <% if (locals.extraCss && Array.isArray(extraCss)) { extraCss.forEach(function (href) { %>
     <link rel="stylesheet" href="<%= href %>">
     <% }); } %>
+    <link rel="stylesheet" href="/assets/css/redesign.css">
 </head>
 <body>
 
     <% if (locals.admin) { %>
     <div id="admin-floating-bar" style="background:#15152b; border-bottom:1px solid var(--color-accent); padding:6px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.85rem;">
-        <span>⚡ <strong>Modo Administrador</strong> (<%= admin.email %>)</span>
+        <span><strong>Modo Administrador</strong> (<%= admin.email %>)</span>
         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
             <a href="/admin">Resumen</a>
             <a href="/admin/pedidos">Pedidos</a>
@@ -88,15 +92,15 @@
 
     <% if (locals.flashSale && flashSale.active && Number(flashSale.percent) > 0) { %>
     <div id="flash-banner" style="background:linear-gradient(90deg,var(--color-primary),var(--color-accent)); color:#07070d; text-align:center; padding:8px 16px; font-weight:700; font-size:0.95rem; letter-spacing:0.4px;">
-        ⚡ <%= flashSale.title || '¡EVENTO FLASH ACTIVO!' %> — <%= flashSale.percent %>% DE DESCUENTO EN TODA LA TIENDA ⚡
+        <%= flashSale.title || '¡EVENTO FLASH ACTIVO!' %> — <%= flashSale.percent %>% DE DESCUENTO EN TODA LA TIENDA
     </div>
     <% } %>
 
     <nav class="nav" style="position:relative;">
         <div class="nav-brand">
-            <a href="/" style="display:flex; align-items:center; gap:10px;">
-                <img src="/assets/img/perfil/2.webp" alt="Logo <%= store.name %>" style="height:38px; width:auto; border-radius:6px; object-fit:contain;">
-                <span><%= store.name %></span>
+            <a href="/" aria-label="<%= store.name %> — Inicio">
+                <span class="nav-logo"><img src="/assets/img/perfil/2.webp" alt="Logo <%= store.name %>"></span>
+                <span class="sr-only"><%= store.name %></span>
             </a>
         </div>
         <input type="checkbox" id="nav-toggle" class="nav-toggle">
@@ -109,6 +113,6 @@
             <a href="/"<%- locals.activeNav === 'inicio' ? ' aria-current="page"' : '' %>>Inicio</a>
             <a href="/catalogo"<%- locals.activeNav === 'catalogo' ? ' aria-current="page"' : '' %>>Catálogo</a>
             <a href="/spin"<%- locals.activeNav === 'spin' ? ' aria-current="page"' : '' %>>Ruleta</a>
-            <a href="/carrito"<%- locals.activeNav === 'carrito' ? ' aria-current="page"' : '' %>>Carrito</a>
+            <a href="/carrito" class="nav-cart"<%- locals.activeNav === 'carrito' ? ' aria-current="page"' : '' %>>Carrito</a>
         </div>
     </nav>
