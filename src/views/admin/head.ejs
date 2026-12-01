@@ -36,8 +36,8 @@
   .side { background: rgba(13,13,26,0.85); border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 18px; }
   .brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
   .brand:hover { text-decoration: none; }
-  .brand-logo { position: relative; display: block; flex: none; width: 84px; height: 58px; overflow: hidden; }
-  .brand-logo img { position: absolute; width: 96px; height: 96px; max-width: none; left: -6px; top: -14px; }
+  .brand-logo { display: inline-flex; align-items: center; flex: none; height: 56px; width: auto; }
+  .brand-logo img { height: 52px; width: auto; object-fit: contain; display: block; }
   .brand small { color: var(--accent); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; }
   .side nav { display: flex; flex-direction: column; gap: 4px; }
   .side nav a { padding: 11px 16px; min-height: 44px; border-radius: 999px; color: var(--muted); font-weight: 500; display: flex; align-items: center; }
