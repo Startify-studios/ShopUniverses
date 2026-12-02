@@ -8,9 +8,9 @@
         <section>
             <h2>1. Responsable del Tratamiento</h2>
             <p>
-                <strong><%= store.name %></strong> (NIT/ID: <strong><%= store.nit %></strong>), con domicilio en
+                <strong><%= store.name %></strong><% if (store.legalName) { %>, operado por <strong><%= store.legalName %></strong><% } %><% if (store.nit) { %> (C.C. / RUT / NIT: <strong><%= store.nit %></strong>)<% } %>, con domicilio comercial en
                 <strong><%= store.city %>, Colombia</strong>, correo electrónico <strong><%= store.email %></strong> y
-                teléfono <strong>+<%= storeSettings?.whatsapp || store.whatsapp %></strong>, actúa como Responsable del
+                teléfono / WhatsApp <strong>+<%= storeSettings?.whatsapp || store.whatsapp %></strong>, actúa como Responsable del
                 Tratamiento de los datos personales recolectados a través de este sitio web.
             </p>
         </section>

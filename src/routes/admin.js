@@ -789,6 +789,10 @@ router.post(
       freeShippingMin: Math.max(0, Number(req.body?.freeShippingMin) || 0),
       whatsapp: String(req.body?.whatsapp || '').trim(),
       manualPaymentInfo: String(req.body?.manualPaymentInfo || '').trim(),
+      legalName: String(req.body?.legalName || '').trim().slice(0, 140),
+      nit: String(req.body?.nit || '').trim().slice(0, 40),
+      city: String(req.body?.city || '').trim().slice(0, 80) || 'Medellín, Antioquia',
+      email: String(req.body?.email || '').trim().slice(0, 120),
     });
     res.redirect('/admin/ajustes?ok=' + encodeURIComponent('Ajustes guardados.'));
   }),

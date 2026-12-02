@@ -82,9 +82,28 @@
 </div>
 
 <div class="card">
-  <h2>Envíos, WhatsApp y Pago Manual</h2>
+  <h2>Identificación Legal, Envíos y Contacto</h2>
+  <p class="muted" style="font-size:0.86rem; margin-top:0;">
+    Estos datos se muestran automáticamente en los Términos y Condiciones, Política de Privacidad (Habeas Data) y pie de página (sin quedar expuestos en GitHub).
+  </p>
   <form method="post" action="/admin/ajustes" class="grid cols-2">
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>
+      <span>Responsable legal (Persona Natural o Razón Social)</span>
+      <input name="legalName" value="<%= settings.legalName || '' %>" placeholder="Tu nombre completo o razón social">
+    </label>
+    <label>
+      <span>Cédula / RUT / NIT</span>
+      <input name="nit" value="<%= settings.nit || '' %>" placeholder="Ej. 1.000.000.000 o NIT">
+    </label>
+    <label>
+      <span>Ciudad y departamento (domicilio comercial)</span>
+      <input name="city" value="<%= settings.city || 'Medellín, Antioquia' %>" placeholder="Medellín, Antioquia">
+    </label>
+    <label>
+      <span>Correo de atención al cliente / PQRS</span>
+      <input type="email" name="email" value="<%= settings.email || store.email %>" placeholder="correo@ejemplo.com">
+    </label>
     <label>
       <span>Costo envío nacional (COP)</span>
       <input type="number" name="shippingFlat" min="0" value="<%= settings.shippingFlat %>">

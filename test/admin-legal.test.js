@@ -475,3 +475,40 @@ test('Exportación CSV de ventas, archivado/limpieza de pedidos y limpieza de cu
   assert.equal(settingsOf().flashSale.percent, 0);
   assert.equal(settingsOf().flashSale.title, '');
 });
+
+test('Datos legales dinámicos desde /admin/ajustes se reflejan en T&C, Privacidad y Footer (Medellín)', async () => {
+  const { cookie, csrf } = await loginAsAdmin();
+
+  const defaultTerms = await (await fetch(`${base}/terminos-y-condiciones`)).text();
+  assert.ok(defaultTerms.includes('Medellín, Antioquia'));
+  assert.ok(defaultTerms.includes('15.000 COP'));
+  assert.ok(defaultTerms.includes('garantía legal'));
+
+  const saveRes = await postForm(
+    '/admin/ajustes',
+    {
+      _csrf: csrf,
+      legalName: 'Juan David Ejemplo',
+      nit: '1000123456',
+      city: 'Medellín, Antioquia',
+      email: 'soporte@shopuniverses.co',
+      shippingFlat: '12000',
+      freeShippingMin: '100000',
+      whatsapp: '573207096148',
+      manualPaymentInfo: 'Nequi 3207096148',
+    },
+    cookie,
+  );
+  assert.equal(saveRes.status, 302);
+
+  const termsHtml = await (await fetch(`${base}/terminos-y-condiciones`)).text();
+  assert.ok(termsHtml.includes('Juan David Ejemplo'));
+  assert.ok(termsHtml.includes('1000123456'));
+  assert.ok(termsHtml.includes('Medellín, Antioquia'));
+  assert.ok(termsHtml.includes('soporte@shopuniverses.co'));
+
+  const privacyHtml = await (await fetch(`${base}/politica-de-privacidad`)).text();
+  assert.ok(privacyHtml.includes('Juan David Ejemplo'));
+  assert.ok(privacyHtml.includes('1000123456'));
+  assert.ok(privacyHtml.includes('Medellín, Antioquia'));
+});

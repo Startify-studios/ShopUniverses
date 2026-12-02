@@ -7,7 +7,7 @@
                 <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Superintendencia de Industria y Comercio (SIC)</a>
             </div>
             <small>
-                <strong><%= store.name %></strong><% if (store.nit) { %> · NIT: <%= store.nit %><% } %> · <%= store.city %>, Colombia · Contacto: <a href="mailto:<%= store.email %>" style="text-decoration:none;"><%= store.email %></a>
+                <strong><%= store.name %></strong><% if (store.legalName) { %> · <%= store.legalName %><% } %><% if (store.nit) { %> · ID/NIT: <%= store.nit %><% } %> · <%= store.city %>, Colombia · Contacto: <a href="mailto:<%= store.email %>" style="text-decoration:none;"><%= store.email %></a>
             </small>
             <div class="flex-between" style="flex-wrap:wrap; gap:10px; align-items:center;">
                 <small>
