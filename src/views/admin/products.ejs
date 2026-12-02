@@ -7,9 +7,13 @@
     </small>
   </div>
   <div class="row">
+    <% if (admin.isOwner) { %>
     <a class="btn" href="/admin/productos/nuevo">+ Nuevo producto</a>
     <a class="btn secondary" href="/admin/productos/plantilla.csv">Descargar CSV</a>
     <a class="btn secondary" href="/admin/productos/exportar.json">Exportar JSON</a>
+    <% } else { %>
+    <span class="badge">Solo lectura</span>
+    <% } %>
   </div>
 </div>
 
@@ -38,7 +42,7 @@
   </div>
 <% } %>
 
-<% if (catalogSource !== 'firestore') { %>
+<% if (admin.isOwner && catalogSource !== 'firestore') { %>
   <div class="card">
     <div class="row" style="justify-content:space-between;">
       <div>
@@ -53,6 +57,7 @@
   </div>
 <% } %>
 
+<% if (admin.isOwner) { %>
 <div class="card">
   <h2>Carga masiva desde archivo (CSV o JSON)</h2>
   <p class="muted" style="margin-top:0;">
@@ -80,6 +85,7 @@
     </div>
   </form>
 </div>
+<% } %>
 
 <div class="card">
   <form method="get" action="/admin/productos" class="row" style="margin-bottom:14px;">
@@ -100,15 +106,15 @@
     <tr>
       <th>Producto</th>
       <th>Categoría</th>
-      <th class="right">Precio / Costo</th>
+      <th class="right"><%= admin.isOwner ? 'Precio / Costo' : 'Precio de venta' %></th>
       <th class="right">Stock</th>
       <th>Canales</th>
       <th>Estado</th>
-      <th class="right">Acciones</th>
+      <% if (admin.isOwner) { %><th class="right">Acciones</th><% } %>
     </tr>
     <% if (items.length === 0) { %>
       <tr>
-        <td colspan="7" class="muted">No hay productos que coincidan con el filtro.</td>
+        <td colspan="<%= admin.isOwner ? 7 : 6 %>" class="muted">No hay productos que coincidan con el filtro.</td>
       </tr>
     <% } %>
     <% items.forEach(function (p) { %>
@@ -124,8 +130,8 @@
       </td>
       <td><%= p.categoria %></td>
       <td class="right">
-        <strong><%= fmtCOP(p.precio_referencia) %></strong><br>
-        <small class="muted">Costo: <%= fmtCOP(p.costo || 0) %></small>
+        <strong><%= fmtCOP(p.precio_referencia) %></strong>
+        <% if (admin.isOwner) { %><br><small class="muted">Costo: <%= fmtCOP(p.costo || 0) %></small><% } %>
       </td>
       <td class="right"><%= p.stockActual %> uds</td>
       <td>
@@ -140,6 +146,7 @@
           <span class="badge pagado">Activo</span>
         <% } %>
       </td>
+      <% if (admin.isOwner) { %>
       <td class="right">
         <div class="row" style="justify-content:flex-end;">
           <a class="btn secondary sm" href="/admin/productos/<%= encodeURIComponent(p.id) %>">Editar</a>
@@ -151,6 +158,7 @@
           </form>
         </div>
       </td>
+      <% } %>
     </tr>
     <% }); %>
   </table>

@@ -2,6 +2,9 @@
 <div class="page-head">
   <h1>Resumen del Negocio</h1>
   <div class="row">
+    <% if (admin.isOwner) { %>
+    <a class="btn secondary" href="/admin/pedidos/exportar.csv">Descargar ventas (CSV)</a>
+    <% } %>
     <a class="btn secondary" href="/admin/campanas">Campañas & Cupones</a>
     <a class="btn" href="/admin/pedidos">Ver pedidos</a>
   </div>
@@ -69,7 +72,7 @@
         <tr>
           <td><%= p.nombre %><br><small class="muted"><%= p.categoria %></small></td>
           <td class="right"><%= p.stock === 0 ? 'Agotado' : p.stock + ' uds' %></td>
-          <td class="right"><a class="btn sm secondary" href="/admin/inventario">Ajustar</a></td>
+          <td class="right"><a class="btn sm secondary" href="/admin/inventario"><%= admin.isOwner ? 'Ajustar' : 'Ver' %></a></td>
         </tr>
         <% }); %>
       </table>

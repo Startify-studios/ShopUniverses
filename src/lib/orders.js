@@ -570,15 +570,121 @@ export async function reconcileWompiTransaction(rawCode, txId, { fetchImpl } = {
 }
 
 /** Lista los pedidos ordenados del más reciente al más antiguo. */
-export async function listOrders({ status = '' } = {}) {
+export async function listOrders({
+  status = '',
+  includeArchived = false,
+  onlyArchived = false,
+  from = '',
+  to = '',
+} = {}) {
   const filter = String(status || '').trim().toLowerCase();
+  const fromDate = /^\d{4}-\d{2}-\d{2}$/.test(String(from || '').trim()) ? String(from).trim() : '';
+  const toDate = /^\d{4}-\d{2}-\d{2}$/.test(String(to || '').trim()) ? String(to).trim() : '';
   const snap = await getDb().collection(ORDERS_COL).get();
   const items = [];
   snap.forEach((doc) => {
     const data = doc.data();
-    if (!filter || data.status === filter) items.push(data);
+    const isArchived = Boolean(data.archived);
+    if (onlyArchived && !isArchived) return;
+    if (!onlyArchived && !includeArchived && isArchived) return;
+    if (filter && data.status !== filter) return;
+    const day = String(data.createdAt || '').slice(0, 10);
+    if (fromDate && (!day || day < fromDate)) return;
+    if (toDate && (!day || day > toDate)) return;
+    items.push(data);
   });
   return items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+
+function escapeCsvCell(val) {
+  let s = String(val ?? '').replace(/\r?\n/g, ' ').trim();
+  if (/^[=+\-@]/.test(s)) s = `'${s}`;
+  if (/[;"]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+/** Genera un CSV compatible con Excel en español (BOM UTF-8 y separador ';') de los pedidos. */
+export function ordersToCsv(orders = []) {
+  const header = [
+    'Codigo',
+    'Fecha',
+    'Estado',
+    'Archivado',
+    'Cliente',
+    'Email',
+    'Telefono',
+    'Modalidad',
+    'Ciudad',
+    'Departamento',
+    'MetodoPago',
+    'Cupon',
+    'Productos',
+    'Subtotal',
+    'Descuento',
+    'Envio',
+    'Total',
+    'Guia',
+  ];
+  const rows = [header.join(';')];
+  for (const o of orders) {
+    const itemsText = (o.items || [])
+      .map((it) => `${it.qty || 1}x ${it.nombre || it.id || ''}`)
+      .join(' | ');
+    const cols = [
+      o.code || '',
+      o.createdAt || '',
+      o.status || '',
+      o.archived ? 'Si' : 'No',
+      o.customer?.name || '',
+      o.customer?.email || '',
+      o.customer?.phone || '',
+      o.deliveryMethod === 'entrega_personal' ? 'Entrega en persona' : 'Envio nacional',
+      o.customer?.city || '',
+      o.customer?.department || '',
+      o.paymentMethod || '',
+      o.couponCode || '',
+      itemsText,
+      Number(o.subtotal) || 0,
+      Number(o.discount) || 0,
+      Number(o.shipping) || 0,
+      Number(o.total) || 0,
+      o.tracking || '',
+    ];
+    rows.push(cols.map(escapeCsvCell).join(';'));
+  }
+  return `\uFEFF${rows.join('\r\n')}\r\n`;
+}
+
+/** Archiva pedidos entregados (y opcionalmente pagados) para reiniciar el resumen sin perder respaldo. */
+export async function archiveClosedOrders({ includePaid = false } = {}) {
+  const allowed = new Set(includePaid ? ['entregado', 'pagado'] : ['entregado']);
+  const col = getDb().collection(ORDERS_COL);
+  const snap = await col.get();
+  const stamp = nowIso();
+  const updates = [];
+  snap.forEach((doc) => {
+    const data = doc.data();
+    if (!data.archived && allowed.has(data.status)) {
+      updates.push(col.doc(doc.id).update({ archived: true, archivedAt: stamp }));
+    }
+  });
+  await Promise.all(updates);
+  return { archivedCount: updates.length };
+}
+
+/** Elimina físicamente pedidos cancelados (pruebas o abandonados) de Firestore. */
+export async function purgeCancelledOrders() {
+  const col = getDb().collection(ORDERS_COL);
+  const snap = await col.get();
+  const deletes = [];
+  snap.forEach((doc) => {
+    const data = doc.data();
+    if (data.status === 'cancelado') {
+      deletes.push(col.doc(doc.id).delete());
+    }
+  });
+  await Promise.all(deletes);
+  return { deletedCount: deletes.length };
 }
 
 /** Marca un pedido pagado como enviado y registra la guía de transporte. */

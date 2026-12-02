@@ -199,3 +199,38 @@ export async function toggleCouponActive(rawCode) {
 
   return { ...coupon, active: nextActive, updatedAt };
 }
+
+/** Elimina un cupón específico de Firestore. */
+export async function deleteCoupon(rawCode) {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) throw new InventoryError('Código de cupón inválido.', 400);
+  const ref = getDb().collection(COUPONS_COL).doc(code);
+  const snap = await ref.get();
+  if (!snap.exists) throw new InventoryError('Cupón no encontrado.', 404);
+  await ref.delete();
+  return { code };
+}
+
+/** Elimina todos los cupones inactivos o que ya alcanzaron su límite de usos. */
+export async function cleanupCoupons() {
+  const col = getDb().collection(COUPONS_COL);
+  const snap = await col.get();
+  const deletes = [];
+  snap.forEach((doc) => {
+    const c = doc.data() || {};
+    const maxUses = Number(c.maxUses) || 0;
+    const usedCount = Number(c.usedCount || 0);
+    if (!c.active || (maxUses > 0 && usedCount >= maxUses)) {
+      deletes.push(col.doc(doc.id).delete());
+    }
+  });
+  await Promise.all(deletes);
+  return { deletedCount: deletes.length };
+}
+
+/** Apaga y limpia el título/porcentaje del Evento Flash global. */
+export async function resetFlashSale() {
+  return updateStoreSettings({
+    flashSale: { active: false, percent: 0, title: '' },
+  });
+}

@@ -1,7 +1,10 @@
 <%- include('head') %>
 <div class="page-head">
   <h1>Inventario en Vivo (Firestore)</h1>
-  <a class="btn secondary" href="/admin/productos">Administrar catálogo</a>
+  <div class="row">
+    <% if (!admin.isOwner) { %><span class="badge">Solo lectura</span><% } %>
+    <a class="btn secondary" href="/admin/productos"><%= admin.isOwner ? 'Administrar catálogo' : 'Ver productos' %></a>
+  </div>
 </div>
 
 <div class="card">
@@ -11,7 +14,7 @@
       <th>Categoría</th>
       <th class="right">Precio</th>
       <th class="right">Stock</th>
-      <th class="right">Actualizar</th>
+      <% if (admin.isOwner) { %><th class="right">Actualizar</th><% } %>
     </tr>
     <% items.forEach(function (p) { %>
     <tr>
@@ -19,6 +22,7 @@
       <td><%= p.categoria %></td>
       <td class="right"><%= fmtCOP(p.precio_referencia) %></td>
       <td class="right"><%= p.stockActual %> uds</td>
+      <% if (admin.isOwner) { %>
       <td class="right">
         <form method="post" action="/admin/inventario/<%= encodeURIComponent(p.id) %>/stock" class="row" style="justify-content:flex-end;">
           <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -27,6 +31,7 @@
           <button class="sm" type="submit">Guardar</button>
         </form>
       </td>
+      <% } %>
     </tr>
     <% }); %>
   </table>

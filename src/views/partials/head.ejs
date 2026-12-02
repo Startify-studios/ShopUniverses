@@ -75,7 +75,7 @@
 
     <% if (locals.admin) { %>
     <div id="admin-floating-bar" style="background:#15152b; border-bottom:1px solid var(--color-accent); padding:6px 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; font-size:0.85rem;">
-        <span><strong>Modo Administrador</strong> (<%= admin.email %>)</span>
+        <span><strong><%= admin.isOwner ? 'Modo Administrador' : 'Modo Vendedora' %></strong> (<%= admin.name || admin.email %>)</span>
         <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
             <a href="/admin">Resumen</a>
             <a href="/admin/pedidos">Pedidos</a>

@@ -10,8 +10,13 @@ import { nowIso } from './util.js';
 
 export const COOKIE_NAME = 'su_admin';
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 horas
+export const ADMIN_ROLES = ['owner', 'seller'];
 const ADMINS_COL = 'admins';
 const DUMMY_HASH = bcrypt.hashSync('shopuniverses-dummy-padding-key', 10);
+
+export function normalizeRole(raw) {
+  return String(raw || '').trim().toLowerCase() === 'seller' ? 'seller' : 'owner';
+}
 
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();
 
@@ -30,24 +35,91 @@ export function validatePassword(pw) {
   return '';
 }
 
-/** Crea o actualiza un usuario administrador en Firestore con hash bcrypt. */
-export async function createAdmin(email, password, name = 'Administración') {
+export function isValidAdminIdentifier(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) || /^[a-z0-9._-]{3,40}$/.test(s);
+}
+
+/** Crea o actualiza un usuario administrador o colaborador en Firestore con hash bcrypt. */
+export async function createAdmin(email, password, name = 'Administración', opts = {}) {
   const normEmail = String(email || '').trim().toLowerCase();
   const cleanPw = String(password || '').trim();
-  if (!normEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normEmail)) {
-    throw new InventoryError('Correo electrónico inválido.', 400);
+  if (!isValidAdminIdentifier(normEmail)) {
+    throw new InventoryError(
+      'Usuario o correo inválido. Usa un correo válido o un usuario de 3 a 40 caracteres (letras, números, ".", "_" o "-").',
+      400,
+    );
   }
   const bad = validatePassword(cleanPw);
   if (bad) throw new InventoryError(bad, 400);
 
+  const role = normalizeRole(opts.role);
+  const active = opts.active === undefined ? true : Boolean(opts.active);
   const doc = {
     email: normEmail,
     name: String(name || 'Administración').trim(),
+    role,
+    active,
     passwordHash: bcrypt.hashSync(cleanPw, 12),
     updatedAt: nowIso(),
   };
   await getDb().collection(ADMINS_COL).doc(normEmail).set(doc, { merge: true });
-  return { email: normEmail, name: doc.name };
+  return { email: normEmail, name: doc.name, role, active };
+}
+
+/** Lista los usuarios administrativos sin exponer hashes de contraseña. */
+export async function listAdmins() {
+  if (!isFirebaseConfigured()) return [];
+  const snap = await getDb().collection(ADMINS_COL).get();
+  const list = [];
+  snap.forEach((doc) => {
+    const d = doc.data() || {};
+    list.push({
+      email: String(d.email || doc.id).trim().toLowerCase(),
+      name: String(d.name || 'Administración').trim(),
+      role: normalizeRole(d.role),
+      active: d.active !== false,
+      updatedAt: d.updatedAt || null,
+    });
+  });
+  return list.sort((a, b) => {
+    if (a.role !== b.role) return a.role === 'owner' ? -1 : 1;
+    return a.email.localeCompare(b.email);
+  });
+}
+
+/** Activa o pausa el acceso de un colaborador en Firestore. */
+export async function setAdminActive(email, active, { actorEmail = '' } = {}) {
+  const normEmail = String(email || '').trim().toLowerCase();
+  const normActor = String(actorEmail || '').trim().toLowerCase();
+  if (!normEmail) throw new InventoryError('Usuario inválido.', 400);
+  if (normEmail === normActor && !active) {
+    throw new InventoryError('No puedes pausar tu propia cuenta de administrador.', 400);
+  }
+  const ref = getDb().collection(ADMINS_COL).doc(normEmail);
+  const snap = await ref.get();
+  if (!snap.exists) throw new InventoryError('Usuario no encontrado.', 404);
+  await ref.set({ active: Boolean(active), updatedAt: nowIso() }, { merge: true });
+  return { email: normEmail, active: Boolean(active) };
+}
+
+/** Restablece la contraseña de un usuario del equipo (uso exclusivo de owner). */
+export async function resetAdminPassword(email, newPassword) {
+  const normEmail = String(email || '').trim().toLowerCase();
+  if (!normEmail) throw new InventoryError('Usuario inválido.', 400);
+  const cleanNext = String(newPassword || '').trim();
+  const bad = validatePassword(cleanNext);
+  if (bad) throw new InventoryError(bad, 400);
+
+  const ref = getDb().collection(ADMINS_COL).doc(normEmail);
+  const snap = await ref.get();
+  if (!snap.exists) throw new InventoryError('Usuario no encontrado.', 404);
+  await ref.set(
+    { passwordHash: bcrypt.hashSync(cleanNext, 12), updatedAt: nowIso() },
+    { merge: true },
+  );
+  return { email: normEmail };
 }
 
 /**
@@ -103,11 +175,24 @@ export async function verifyAdminCredentials(email, password) {
     try {
       const snap = await getDb().collection(ADMINS_COL).doc(normEmail).get();
       if (snap.exists && snap.data()?.passwordHash) {
-        const ok = bcrypt.compareSync(pw, String(snap.data().passwordHash));
+        const data = snap.data();
+        if (data.active === false) {
+          if (!process.env.NODE_TEST_CONTEXT) {
+            console.warn(`[auth] Acceso pausado para usuario: ${normEmail}`);
+          }
+          return null;
+        }
+        const ok = bcrypt.compareSync(pw, String(data.passwordHash));
         if (!ok && !process.env.NODE_TEST_CONTEXT) {
           console.warn(`[auth] Contraseña incorrecta para administrador registrado: ${normEmail}`);
         }
-        return ok ? { email: normEmail } : null;
+        return ok
+          ? {
+              email: normEmail,
+              name: String(data.name || 'Administración').trim(),
+              role: normalizeRole(data.role),
+            }
+          : null;
       }
     } catch (err) {
       console.warn('[auth] No se pudo consultar admins en Firestore:', err.message);
@@ -130,7 +215,9 @@ export async function verifyAdminCredentials(email, password) {
     );
   }
 
-  return emailMatch && passMatch ? { email: normEmail } : null;
+  return emailMatch && passMatch
+    ? { email: normEmail, name: 'Administración', role: 'owner' }
+    : null;
 }
 
 /** Cambia la contraseña del administrador guardando el hash bcrypt en Firestore. */
@@ -158,9 +245,16 @@ export async function changeAdminPassword(email, currentPassword, newPassword) {
 }
 
 /** Genera un token de sesión firmado con HMAC-SHA256. */
-export function createSessionToken(email) {
+export function createSessionToken(emailOrUser) {
+  const user =
+    typeof emailOrUser === 'object' && emailOrUser !== null
+      ? emailOrUser
+      : { email: emailOrUser, name: 'Administración', role: 'owner' };
+  const email = String(user.email || '').trim().toLowerCase();
   const payload = {
-    email: String(email || '').trim().toLowerCase(),
+    email,
+    name: String(user.name || email).trim(),
+    role: normalizeRole(user.role),
     csrf: crypto.randomBytes(16).toString('base64url'),
     iat: Date.now(),
     exp: Date.now() + SESSION_TTL_MS,
@@ -210,8 +304,8 @@ function cookieAttrs(maxAgeSec) {
 }
 
 /** Inicia la sesión administrativa escribiendo la cookie firmada HttpOnly (sesión de navegador). */
-export function startAdminSession(res, email) {
-  const token = createSessionToken(email);
+export function startAdminSession(res, emailOrUser) {
+  const token = createSessionToken(emailOrUser);
   res.append('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(token)}; ${cookieAttrs(null)}`);
   return token;
 }
@@ -226,7 +320,13 @@ export function loadAdmin(req, res, next) {
   const cookies = parseCookies(req.headers.cookie);
   const session = verifySessionToken(cookies[COOKIE_NAME]);
   if (session) {
-    req.admin = { email: session.email };
+    const role = normalizeRole(session.role);
+    req.admin = {
+      email: session.email,
+      name: String(session.name || session.email).trim(),
+      role,
+      isOwner: role === 'owner',
+    };
     req.csrf = session.csrf;
     res.locals.admin = req.admin;
     res.locals.csrf = session.csrf;
@@ -244,6 +344,15 @@ export function loadAdmin(req, res, next) {
 export function requireAdmin(req, res, next) {
   if (req.admin) return next();
   res.redirect('/admin/login');
+}
+
+/** Exige rol de administrador principal (owner). */
+export function requireOwner(req, res, next) {
+  if (req.admin?.isOwner) return next();
+  res
+    .status(403)
+    .type('text/plain')
+    .send('Acceso restringido: esta acción es exclusiva del administrador principal.');
 }
 
 /** Valida el token CSRF en formularios POST administrativos. */

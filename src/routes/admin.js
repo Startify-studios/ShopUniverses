@@ -21,9 +21,15 @@ import {
   saveCoupon,
   listCoupons,
   toggleCouponActive,
+  deleteCoupon,
+  cleanupCoupons,
+  resetFlashSale,
 } from '../lib/promotions.js';
 import {
   listOrders,
+  ordersToCsv,
+  archiveClosedOrders,
+  purgeCancelledOrders,
   getOrderByCode,
   markOrderPaid,
   markOrderShipped,
@@ -36,8 +42,13 @@ import {
 import {
   loadAdmin,
   requireAdmin,
+  requireOwner,
   checkCsrf,
   verifyAdminCredentials,
+  createAdmin,
+  listAdmins,
+  setAdminActive,
+  resetAdminPassword,
   changeAdminPassword,
   startAdminSession,
   clearAdminSession,
@@ -109,7 +120,7 @@ router.post(
         error: 'Credenciales inválidas.',
       });
     }
-    startAdminSession(res, admin.email);
+    startAdminSession(res, admin);
     res.redirect('/admin');
   }),
 );
@@ -193,8 +204,62 @@ router.get(
   '/pedidos',
   asyncHandler(async (req, res) => {
     const status = String(req.query.estado || '').trim().toLowerCase();
-    const orders = await listOrders({ status });
-    res.render('admin/orders', { title: 'Pedidos', orders, activeStatus: status });
+    const showArchived = req.query.archivados === '1';
+    const orders = await listOrders({
+      status,
+      onlyArchived: showArchived,
+    });
+    res.render('admin/orders', {
+      title: 'Pedidos',
+      orders,
+      activeStatus: status,
+      showArchived,
+      ok: String(req.query.ok || ''),
+    });
+  }),
+);
+
+router.get(
+  '/pedidos/exportar.csv',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const status = String(req.query.estado || '').trim().toLowerCase();
+    const from = String(req.query.from || '').trim();
+    const to = String(req.query.to || '').trim();
+    const includeArchived = req.query.incluirArchivados === '1';
+    const orders = await listOrders({ status, from, to, includeArchived });
+    const csv = ordersToCsv(orders);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.set('Content-Type', 'text/csv; charset=utf-8');
+    res.set('Content-Disposition', `attachment; filename="shopuniverses-ventas-${stamp}.csv"`);
+    res.send(csv);
+  }),
+);
+
+router.post(
+  '/pedidos/archivar',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const includePaid = parseCheckbox(req.body?.includePaid);
+    const { archivedCount } = await archiveClosedOrders({ includePaid });
+    const msg =
+      archivedCount > 0
+        ? `Se archivaron ${archivedCount} pedido(s). El resumen quedó limpio y el respaldo se conserva en Archivados.`
+        : 'No había pedidos cerrados pendientes por archivar.';
+    res.redirect(`/admin/pedidos?ok=${encodeURIComponent(msg)}`);
+  }),
+);
+
+router.post(
+  '/pedidos/limpiar-cancelados',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const { deletedCount } = await purgeCancelledOrders();
+    const msg =
+      deletedCount > 0
+        ? `Se eliminaron ${deletedCount} pedido(s) cancelado(s).`
+        : 'No había pedidos cancelados para eliminar.';
+    res.redirect(`/admin/pedidos?ok=${encodeURIComponent(msg)}`);
   }),
 );
 
@@ -273,12 +338,18 @@ router.get(
   '/campanas',
   asyncHandler(async (req, res) => {
     const [settings, coupons] = await Promise.all([getStoreSettings(), listCoupons()]);
-    res.render('admin/campaigns', { title: 'Campañas y Cupones', settings, coupons });
+    res.render('admin/campaigns', {
+      title: 'Campañas y Cupones',
+      settings,
+      coupons,
+      ok: String(req.query.ok || ''),
+    });
   }),
 );
 
 router.post(
   '/campanas/flash',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const active = req.body?.active === 'on' || req.body?.active === 'true';
     await updateStoreSettings({
@@ -288,12 +359,22 @@ router.post(
         title: String(req.body?.title || '').trim(),
       },
     });
-    res.redirect('/admin/campanas');
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent('Evento Flash actualizado.'));
+  }),
+);
+
+router.post(
+  '/campanas/flash/limpiar',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    await resetFlashSale();
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent('Evento Flash desactivado y reiniciado.'));
   }),
 );
 
 router.post(
   '/campanas/cupones',
+  requireOwner,
   asyncHandler(async (req, res) => {
     await saveCoupon({
       code: req.body?.code,
@@ -303,15 +384,38 @@ router.post(
       minSubtotal: req.body?.minSubtotal || 0,
       active: true,
     });
-    res.redirect('/admin/campanas');
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent('Cupón guardado.'));
+  }),
+);
+
+router.post(
+  '/campanas/cupones/limpiar',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const { deletedCount } = await cleanupCoupons();
+    const msg =
+      deletedCount > 0
+        ? `Se eliminaron ${deletedCount} cupón(es) inactivo(s) o agotado(s).`
+        : 'No había cupones inactivos ni agotados para limpiar.';
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent(msg));
   }),
 );
 
 router.post(
   '/campanas/cupones/:code/toggle',
+  requireOwner,
   asyncHandler(async (req, res) => {
     await toggleCouponActive(req.params.code);
     res.redirect('/admin/campanas');
+  }),
+);
+
+router.post(
+  '/campanas/cupones/:code/eliminar',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const { code } = await deleteCoupon(req.params.code);
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent(`Cupón ${code} eliminado.`));
   }),
 );
 
@@ -326,10 +430,15 @@ async function buildProductsViewData(req, extra = {}) {
   const queryText = String(req.query?.q || '').trim().toLowerCase();
   const activeCategory = String(req.query?.categoria || '').trim();
 
-  const allItems = productos.map((p) => ({
-    ...p,
-    stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
-  }));
+  const isOwner = Boolean(req.admin?.isOwner);
+  const allItems = productos.map((p) => {
+    const base = {
+      ...p,
+      stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+    };
+    if (!isOwner) delete base.costo;
+    return base;
+  });
 
   const items = allItems.filter((p) => {
     if (activeCategory && p.categoria !== activeCategory) return false;
@@ -363,6 +472,7 @@ router.get(
 
 router.get(
   '/productos/nuevo',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const categories = await listCategoriesAsync();
     res.render('admin/product-form', {
@@ -388,6 +498,7 @@ router.get(
 
 router.post(
   '/productos/nuevo',
+  requireOwner,
   uploadImage.single('foto'),
   checkCsrf,
   asyncHandler(async (req, res) => {
@@ -448,6 +559,7 @@ router.post(
 
 router.get(
   '/productos/plantilla.csv',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const csv = await exportCatalogCsv();
     res.set('Content-Type', 'text/csv; charset=utf-8');
@@ -458,6 +570,7 @@ router.get(
 
 router.get(
   '/productos/exportar.json',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const [{ config: cfg, productos }, stockMap] = await Promise.all([
       getCatalog({ includeInactive: true }),
@@ -479,6 +592,7 @@ router.get(
 
 router.post(
   '/productos/semilla',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const result = await ensureCatalogSeeded();
     const msg = result.alreadySeeded
@@ -490,6 +604,7 @@ router.post(
 
 router.post(
   '/productos/importar',
+  requireOwner,
   uploadImportFile.single('archivo'),
   checkCsrf,
   asyncHandler(async (req, res) => {
@@ -522,6 +637,7 @@ router.post(
 
 router.get(
   '/productos/:id',
+  requireOwner,
   asyncHandler(async (req, res, next) => {
     const [product, stockMap, categories] = await Promise.all([
       getProductAsync(req.params.id, { includeInactive: true }),
@@ -543,6 +659,7 @@ router.get(
 
 router.post(
   '/productos/:id',
+  requireOwner,
   uploadImage.single('foto'),
   checkCsrf,
   asyncHandler(async (req, res, next) => {
@@ -604,6 +721,7 @@ router.post(
 
 router.post(
   '/productos/:id/toggle',
+  requireOwner,
   asyncHandler(async (req, res) => {
     const updated = await toggleProductActive(req.params.id);
     const label = updated.activo === false ? 'ocultado' : 'activado';
@@ -620,16 +738,22 @@ router.get(
       getStockMap(),
       listStockMovements(30),
     ]);
-    const items = productos.map((p) => ({
-      ...p,
-      stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
-    }));
+    const isOwner = Boolean(req.admin?.isOwner);
+    const items = productos.map((p) => {
+      const base = {
+        ...p,
+        stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+      };
+      if (!isOwner) delete base.costo;
+      return base;
+    });
     res.render('admin/inventory', { title: 'Inventario', items, movements });
   }),
 );
 
 router.post(
   '/inventario/:id/stock',
+  requireOwner,
   asyncHandler(async (req, res) => {
     await setProductStock(req.params.id, req.body?.stock, {
       reason: 'ajuste_admin',
@@ -640,17 +764,25 @@ router.post(
   }),
 );
 
-// ---------------- Ajustes ----------------
+// ---------------- Ajustes y Equipo (solo Owner) ----------------
 router.get(
   '/ajustes',
+  requireOwner,
   asyncHandler(async (req, res) => {
-    const settings = await getStoreSettings();
-    res.render('admin/settings', { title: 'Ajustes', settings });
+    const [settings, team] = await Promise.all([getStoreSettings(), listAdmins()]);
+    res.render('admin/settings', {
+      title: 'Ajustes',
+      settings,
+      team,
+      ok: String(req.query.ok || ''),
+      err: String(req.query.err || ''),
+    });
   }),
 );
 
 router.post(
   '/ajustes',
+  requireOwner,
   asyncHandler(async (req, res) => {
     await updateStoreSettings({
       shippingFlat: Math.max(0, Number(req.body?.shippingFlat) || 0),
@@ -658,19 +790,62 @@ router.post(
       whatsapp: String(req.body?.whatsapp || '').trim(),
       manualPaymentInfo: String(req.body?.manualPaymentInfo || '').trim(),
     });
-    res.redirect('/admin/ajustes');
+    res.redirect('/admin/ajustes?ok=' + encodeURIComponent('Ajustes guardados.'));
   }),
 );
 
 router.post(
   '/ajustes/password',
+  requireOwner,
   asyncHandler(async (req, res) => {
     await changeAdminPassword(
       req.admin.email,
       req.body?.currentPassword,
       req.body?.newPassword,
     );
-    res.redirect('/admin/ajustes');
+    res.redirect('/admin/ajustes?ok=' + encodeURIComponent('Contraseña actualizada.'));
+  }),
+);
+
+router.post(
+  '/ajustes/equipo',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const saved = await createAdmin(req.body?.email, req.body?.password, req.body?.name, {
+      role: req.body?.role || 'seller',
+      active: true,
+    });
+    res.redirect(
+      '/admin/ajustes?ok=' +
+        encodeURIComponent(`Usuario ${saved.name} (${saved.email}) creado con rol ${saved.role === 'owner' ? 'Dueño' : 'Vendedora'}.`),
+    );
+  }),
+);
+
+router.post(
+  '/ajustes/equipo/toggle',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const nextActive = parseCheckbox(req.body?.active);
+    const updated = await setAdminActive(req.body?.email, nextActive, {
+      actorEmail: req.admin.email,
+    });
+    res.redirect(
+      '/admin/ajustes?ok=' +
+        encodeURIComponent(`Acceso de ${updated.email} ${updated.active ? 'activado' : 'pausado'}.`),
+    );
+  }),
+);
+
+router.post(
+  '/ajustes/equipo/password',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const updated = await resetAdminPassword(req.body?.email, req.body?.newPassword);
+    res.redirect(
+      '/admin/ajustes?ok=' +
+        encodeURIComponent(`Contraseña restablecida para ${updated.email}.`),
+    );
   }),
 );
 
