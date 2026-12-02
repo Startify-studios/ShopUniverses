@@ -1,0 +1,156 @@
+<%- include('head') %>
+<div class="page-head">
+  <div>
+    <h1>Registrar Venta Externa</h1>
+    <small class="muted">
+      Descuenta automáticamente el stock en vivo, registra el movimiento en el Kardex con tu usuario y suma al resumen de ventas.
+    </small>
+  </div>
+  <a class="btn secondary" href="/admin/pedidos">← Volver a pedidos</a>
+</div>
+
+<% if (locals.error) { %>
+  <div class="alert-err" role="alert"><%= error %></div>
+<% } %>
+
+<form method="post" action="/admin/pedidos/nueva-venta" style="display:flex; flex-direction:column; gap:18px;">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+      <h2 style="margin:0;">1. Productos vendidos</h2>
+      <button type="button" id="btn-add-sale-row" class="sm secondary">+ Agregar otro producto</button>
+    </div>
+
+    <div id="sale-items-rows" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="sale-item-row row" style="align-items:end;">
+        <label style="flex:1; min-width:240px;">
+          <span>Producto</span>
+          <select name="productId" required>
+            <option value="" data-price="0">Selecciona un producto...</option>
+            <% products.forEach(function (p) { %>
+            <option value="<%= p.id %>" data-price="<%= p.precioVenta %>" <%= p.stockActual <= 0 ? 'disabled' : '' %>>
+              <%= p.nombre %> — <%= fmtCOP(p.precioVenta) %> (Stock: <%= p.stockActual %> uds)
+            </option>
+            <% }); %>
+          </select>
+        </label>
+        <label style="width:110px;">
+          <span>Cantidad</span>
+          <input type="number" name="qty" min="1" max="50" value="1" required>
+        </label>
+        <button type="button" class="sm danger btn-remove-sale-row">Quitar</button>
+      </div>
+    </div>
+
+    <template id="sale-row-template">
+      <div class="sale-item-row row" style="align-items:end;">
+        <label style="flex:1; min-width:240px;">
+          <span>Producto</span>
+          <select name="productId" required>
+            <option value="" data-price="0">Selecciona un producto...</option>
+            <% products.forEach(function (p) { %>
+            <option value="<%= p.id %>" data-price="<%= p.precioVenta %>" <%= p.stockActual <= 0 ? 'disabled' : '' %>>
+              <%= p.nombre %> — <%= fmtCOP(p.precioVenta) %> (Stock: <%= p.stockActual %> uds)
+            </option>
+            <% }); %>
+          </select>
+        </label>
+        <label style="width:110px;">
+          <span>Cantidad</span>
+          <input type="number" name="qty" min="1" max="50" value="1" required>
+        </label>
+        <button type="button" class="sm danger btn-remove-sale-row">Quitar</button>
+      </div>
+    </template>
+  </div>
+
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>2. Datos del cliente</h2>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label>
+          <span>Nombre del cliente *</span>
+          <input name="customerName" required minlength="2" value="<%= draft.customerName || '' %>" placeholder="Ej. Laura Gómez">
+        </label>
+        <label>
+          <span>Celular / WhatsApp (opcional)</span>
+          <input name="customerPhone" value="<%= draft.customerPhone || '' %>" placeholder="300 000 0000">
+        </label>
+        <label>
+          <span>Correo electrónico (opcional)</span>
+          <input type="email" name="customerEmail" value="<%= draft.customerEmail || '' %>" placeholder="cliente@ejemplo.com">
+        </label>
+        <label>
+          <span>Ciudad (opcional)</span>
+          <input name="customerCity" value="<%= draft.customerCity || 'Medellín' %>" placeholder="Medellín">
+        </label>
+        <label>
+          <span>Notas (opcional)</span>
+          <textarea name="notes" rows="2" maxlength="300" placeholder="Ej. Entregado en persona en El Poblado"><%= draft.notes || '' %></textarea>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Canal, pago y resumen</h2>
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <label>
+          <span>Canal de venta</span>
+          <select name="channel">
+            <option value="presencial" <%= draft.channel === 'presencial' ? 'selected' : '' %>>Presencial / Medellín</option>
+            <option value="whatsapp" <%= draft.channel === 'whatsapp' ? 'selected' : '' %>>WhatsApp directo</option>
+            <option value="instagram" <%= draft.channel === 'instagram' ? 'selected' : '' %>>Instagram / Redes</option>
+            <option value="otro" <%= draft.channel === 'otro' ? 'selected' : '' %>>Feria / Otro</option>
+          </select>
+        </label>
+        <label>
+          <span>Método de pago</span>
+          <select name="paymentMethod">
+            <option value="efectivo" <%= draft.paymentMethod === 'efectivo' ? 'selected' : '' %>>Efectivo</option>
+            <option value="transferencia" <%= draft.paymentMethod === 'transferencia' ? 'selected' : '' %>>Nequi / Transferencia directa</option>
+            <option value="datafono" <%= draft.paymentMethod === 'datafono' ? 'selected' : '' %>>Datáfono / Tarjeta</option>
+            <option value="otro" <%= draft.paymentMethod === 'otro' ? 'selected' : '' %>>Otro</option>
+          </select>
+        </label>
+        <label>
+          <span>Referencia de pago (opcional)</span>
+          <input name="paymentRef" value="<%= draft.paymentRef || '' %>" placeholder="Ej. Comprobante Nequi #1234">
+        </label>
+        <div class="grid cols-2">
+          <label>
+            <span>Descuento manual (COP)</span>
+            <input id="sale-discount" type="number" name="discount" min="0" value="<%= draft.discount || 0 %>">
+          </label>
+          <label>
+            <span>Envío cobrado (COP)</span>
+            <input id="sale-shipping" type="number" name="shipping" min="0" value="<%= draft.shipping || 0 %>">
+          </label>
+        </div>
+        <label>
+          <span>Estado inicial de la venta</span>
+          <select name="status">
+            <option value="entregado" <%= draft.status !== 'pagado' ? 'selected' : '' %>>Entregado (ya se entregó al cliente)</option>
+            <option value="pagado" <%= draft.status === 'pagado' ? 'selected' : '' %>>Pagado (pendiente de entregar/enviar)</option>
+          </select>
+        </label>
+
+        <div style="border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:6px;">
+          <div class="row" style="justify-content:space-between;">
+            <span class="muted">Subtotal estimado</span>
+            <strong id="sale-preview-subtotal">$ 0</strong>
+          </div>
+          <div class="row" style="justify-content:space-between; font-size:1.2rem;">
+            <strong>Total venta</strong>
+            <strong id="sale-preview-total" style="color:var(--accent);">$ 0</strong>
+          </div>
+        </div>
+
+        <button type="submit">Registrar venta y descontar stock</button>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script type="module" src="/assets/js/admin-external-sale.js"></script>
+<%- include('foot') %>

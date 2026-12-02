@@ -22,6 +22,9 @@
 
   <div class="card">
     <h2>Pago y Logística</h2>
+    <% if (order.source === 'venta_externa') { %>
+    <p>Origen: <strong>Venta externa (<%= order.channel || 'presencial' %>)</strong> · Registrada por: <strong><%= order.createdByName || order.createdBy %></strong></p>
+    <% } %>
     <p>Método: <strong><%= order.paymentMethod %></strong><% if (order.paymentRef) { %> · Ref: <%= order.paymentRef %><% } %></p>
     <p class="muted">Creado: <%= fmtDate(order.createdAt) %></p>
     <% if (order.paidAt) { %><p class="muted">Pagado: <%= fmtDate(order.paidAt) %></p><% } %>

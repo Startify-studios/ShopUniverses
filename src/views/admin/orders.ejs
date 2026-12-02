@@ -2,6 +2,7 @@
 <div class="page-head">
   <h1>Pedidos<%= locals.showArchived ? ' (Archivados)' : '' %></h1>
   <div class="row">
+    <a class="btn sm" href="/admin/pedidos/nueva-venta">+ Registrar venta externa</a>
     <a class="btn sm <%= !activeStatus && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos">Activos</a>
     <a class="btn sm <%= activeStatus === 'pendiente' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=pendiente">Pendientes</a>
     <a class="btn sm <%= activeStatus === 'pagado' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=pagado">Pagados</a>
@@ -92,7 +93,7 @@
       <tr>
         <td><a href="/admin/pedidos/<%= o.code %>"><%= o.code %></a><br><small class="muted"><%= fmtDate(o.createdAt) %></small></td>
         <td><%= o.customer?.name || '' %><br><small class="muted"><%= o.deliveryMethod === 'entrega_personal' ? 'Entrega en persona (Medellín)' : ((o.customer?.city || '') + (o.customer?.department ? ', ' + o.customer.department : '')) %></small></td>
-        <td><%= o.paymentMethod %></td>
+        <td><%= o.paymentMethod %><% if (o.source === 'venta_externa') { %><br><small class="muted">Externa (<%= o.channel || 'presencial' %>) · <%= o.createdByName || o.createdBy %></small><% } %></td>
         <td class="right"><%= fmtCOP(o.total) %></td>
         <td><span class="badge <%= o.status %>"><%= o.status %></span></td>
       </tr>

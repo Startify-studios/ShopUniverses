@@ -512,3 +512,100 @@ test('Datos legales dinámicos desde /admin/ajustes se reflejan en T&C, Privacid
   assert.ok(privacyHtml.includes('1000123456'));
   assert.ok(privacyHtml.includes('Medellín, Antioquia'));
 });
+
+test('Ventas externas: Vendedora registra venta con descuento, descuenta stock, deja Kardex y aparece en CSV', async () => {
+  const { cookie: ownerCookie, csrf: ownerCsrf } = await loginAsAdmin();
+
+  // Crear vendedora activa para la prueba
+  await postForm(
+    '/admin/ajustes/equipo',
+    {
+      _csrf: ownerCsrf,
+      name: 'Valentina Galindo Peña',
+      email: 'valentina.ventas',
+      password: 'ClaveValentina2026!',
+      role: 'seller',
+    },
+    ownerCookie,
+  );
+  const loginRes = await postForm('/admin/login', {
+    email: 'valentina.ventas',
+    password: 'ClaveValentina2026!',
+  });
+  const sellerCookie = (loginRes.headers.get('set-cookie') || '').split(';')[0];
+  const formRes = await fetch(`${base}/admin/pedidos/nueva-venta`, {
+    headers: { Cookie: sellerCookie },
+  });
+  assert.equal(formRes.status, 200);
+  const formHtml = await formRes.text();
+  const sellerCsrf = formHtml.match(/name="_csrf" value="([^"]+)"/)?.[1];
+  assert.ok(sellerCsrf);
+
+  const stockBefore = stockOf('11-minas-bts');
+  const saleRes = await postForm(
+    '/admin/pedidos/nueva-venta',
+    {
+      _csrf: sellerCsrf,
+      productId: '11-minas-bts',
+      qty: '2',
+      customerName: 'Andrés Mejía',
+      customerPhone: '3004445566',
+      customerCity: 'Medellín',
+      channel: 'presencial',
+      paymentMethod: 'efectivo',
+      discount: '1000',
+      shipping: '0',
+      status: 'entregado',
+      notes: 'Entregado en Laureles',
+    },
+    sellerCookie,
+  );
+  assert.equal(saleRes.status, 302);
+  const loc = saleRes.headers.get('location') || '';
+  const code = loc.split('/').pop();
+  assert.ok(code && code.startsWith('SU-'));
+
+  // Stock descontado exactamente en 2 y orden guardada con trazabilidad de Valentina
+  assert.equal(stockOf('11-minas-bts'), stockBefore - 2);
+  const saved = orderOf(code);
+  assert.equal(saved.source, 'venta_externa');
+  assert.equal(saved.channel, 'presencial');
+  assert.equal(saved.createdBy, 'valentina.ventas');
+  assert.equal(saved.discount, 1000);
+  assert.equal(saved.total, 2 * 3000 - 1000);
+  assert.equal(saved.status, 'entregado');
+
+  // Kardex registrado con actor valentina.ventas
+  const movs = [...db._data.entries()]
+    .filter(([k]) => k.startsWith('stock_movements/'))
+    .map(([, v]) => v);
+  assert.ok(
+    movs.some((m) => m.reason === 'venta_externa' && m.actor === 'valentina.ventas' && m.delta === -2),
+  );
+
+  // Aparece en el CSV del Owner con canal y vendedor
+  const csvBuf = Buffer.from(
+    await (await fetch(`${base}/admin/pedidos/exportar.csv`, { headers: { Cookie: ownerCookie } })).arrayBuffer(),
+  );
+  const csvText = csvBuf.slice(3).toString('utf8');
+  assert.ok(csvText.includes(code));
+  assert.ok(csvText.includes('Externa (presencial)'));
+  assert.ok(csvText.includes('Valentina Galindo Peña'));
+
+  // Si supera el stock disponible responde 409 sin tocar inventario
+  const afterStock = stockOf('11-minas-bts');
+  const overRes = await postForm(
+    '/admin/pedidos/nueva-venta',
+    {
+      _csrf: sellerCsrf,
+      productId: '11-minas-bts',
+      qty: '50',
+      customerName: 'Sin Stock',
+      channel: 'instagram',
+      paymentMethod: 'transferencia',
+    },
+    sellerCookie,
+  );
+  assert.equal(overRes.status, 409);
+  assert.equal(stockOf('11-minas-bts'), afterStock);
+});
