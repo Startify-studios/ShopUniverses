@@ -8,15 +8,14 @@
         <section>
             <h2>1. Identificación del Responsable y Comercio</h2>
             <p>
-                El presente sitio web es operado por <strong><%= store.name %></strong>, NIT/Identificación:
-                <strong><%= store.nit %></strong>, con domicilio en <strong><%= store.city %>, Colombia</strong>,
-                correo electrónico de atención al cliente <strong><%= store.email %></strong> y línea WhatsApp
+                El presente sitio web corresponde al comercio electrónico <strong><%= store.name %></strong><% if (store.legalName) { %>, operado por <strong><%= store.legalName %></strong> (Persona Natural / Responsable del Comercio)<% } %><% if (store.nit) { %>, identificado con C.C. / RUT / NIT <strong><%= store.nit %></strong><% } %>, con domicilio comercial en <strong><%= store.city %>, Colombia</strong>,
+                correo electrónico de atención al cliente y PQRS <strong><%= store.email %></strong> y línea WhatsApp
                 <strong>+<%= storeSettings?.whatsapp || store.whatsapp %></strong>.
             </p>
         </section>
 
         <section>
-            <h2>2. Validez de Mensajes de Datos y Precios (Ley 527 de 1999 y Ley 1480 de 2011)</h2>
+            <h2>2. Validez de Mensajes de Datos, Precios y Medios de Pago (Ley 527 de 1999 y Ley 1480 de 2011)</h2>
             <p>
                 Toda aceptación electrónica, confirmación de compra y registro de consentimiento realizado en esta plataforma
                 goza de plena validez jurídica probatoria conforme a la <strong>Ley 527 de 1999</strong>.
@@ -24,12 +23,25 @@
             <p>
                 Todos los precios se muestran en <strong>Pesos Colombianos (COP)</strong> e incluyen los impuestos
                 aplicables. Antes de finalizar la compra, el resumen detalla el subtotal, descuentos aplicables, costo
-                de envío nacional y valor total a pagar.
+                de envío y valor total a pagar.
             </p>
+            <ul style="list-style:disc; padding-left:20px;">
+                <li><strong>Pasarela Wompi Bancolombia (Nequi, PSE, Tarjetas):</strong> disponible sin comisión adicional para pedidos desde <strong>$ 15.000 COP</strong>.</li>
+                <li><strong>Transferencia directa (Nequi / Bancolombia):</strong> disponible para cualquier monto sin comisión adicional.</li>
+                <li><strong>Acordar por WhatsApp:</strong> disponible exclusivamente para pedidos con modalidad de <strong>entrega en persona en Medellín y Área Metropolitana</strong>.</li>
+            </ul>
         </section>
 
         <section>
-            <h2>3. Ruleta Promocional (Spin Wheel) e Inventario</h2>
+            <h2>3. Envíos Nacionales y Entrega en Persona (Medellín)</h2>
+            <ul style="list-style:disc; padding-left:20px;">
+                <li><strong>Entrega en persona en Medellín y Área Metropolitana:</strong> sin costo de envío (<strong>$ 0 COP</strong>). Una vez registrada la orden, la hora y el punto de entrega se coordinan directamente con el cliente vía WhatsApp.</li>
+                <li><strong>Envío nacional a toda Colombia:</strong> se despacha a través de transportadora certificada. Los tiempos estimados de entrega oscilan entre <strong>2 y 6 días hábiles</strong> según el destino, contados a partir de la confirmación del pago.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2>4. Ruleta Promocional (Spin Wheel) e Inventario</h2>
             <p>
                 Los paquetes de Ruleta Estándar y Premium sortean aleatoriamente productos disponibles en inventario real
                 al momento de confirmar el paquete. Una vez confirmados los premios e ingresados al pedido, aplican las
@@ -38,11 +50,16 @@
         </section>
 
         <section>
-            <h2>4. Derecho de Retracto (Art. 47 Ley 1480 de 2011 y Ley 2439 de 2024)</h2>
+            <h2>5. Garantía Legal y Derecho de Retracto (Ley 1480 de 2011 y Ley 2439 de 2024)</h2>
+            <p>
+                Todos los productos cuentan con <strong>garantía legal</strong> por defectos de calidad, idoneidad o funcionamiento
+                conforme a los artículos 7 y 8 de la <strong>Ley 1480 de 2011</strong>. En caso de defecto de fábrica o inconsistencia
+                en el despacho, el cliente podrá radicar su solicitud en nuestro <a href="/reversion-de-pago">Canal PQRS</a>.
+            </p>
             <p>
                 En compras efectuadas a través de comercio electrónico, el consumidor tiene derecho a ejercer el
                 <strong>Derecho de Retracto</strong> dentro de los <strong>cinco (5) días hábiles</strong> siguientes
-                a la entrega del bien. El producto deberá devolverse por los mismos medios y en las mismas condiciones en
+                a la entrega del bien (Art. 47 Ley 1480 de 2011). El producto deberá devolverse por los mismos medios y en las mismas condiciones en
                 que lo recibió (sin uso, con empaques y etiquetas originales).
             </p>
             <p>
@@ -55,7 +72,7 @@
         </section>
 
         <section>
-            <h2>5. Reversión del Pago y Supervisión SIC</h2>
+            <h2>6. Reversión del Pago y Supervisión SIC</h2>
             <p>
                 Para solicitudes de reversión del pago conforme al Artículo 51 de la Ley 1480 de 2011 y el Decreto 587
                 de 2016, consulta nuestro canal formal en <a href="/reversion-de-pago">Solicitud de Reversión y Retracto</a>.
@@ -64,7 +81,7 @@
         </section>
 
         <section>
-            <h2>6. Propiedad Intelectual y Legislación Aplicable</h2>
+            <h2>7. Propiedad Intelectual y Legislación Aplicable</h2>
             <p>
                 Las marcas, logotipos, fotografías, ilustraciones y código fuente de este sitio pertenecen a
                 <strong><%= store.name %></strong> o cuentan con licencia de uso (Ley 23 de 1982 y Decisión Andina 351).

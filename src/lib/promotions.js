@@ -18,6 +18,10 @@ function defaultSettings() {
     manualPaymentInfo:
       'Transferencia Nequi o Bancolombia. Envía tu comprobante por WhatsApp indicando el código de tu pedido.',
     whatsapp: config.store.whatsapp,
+    legalName: config.store.legalName,
+    nit: config.store.nit,
+    city: config.store.city,
+    email: config.store.email,
   };
 }
 

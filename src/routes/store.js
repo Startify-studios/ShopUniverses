@@ -84,6 +84,14 @@ router.use(
     const cleanPath = req.path === '/' ? '/' : req.path.replace(/\/+$/, '');
     res.locals.flashSale = settings.flashSale;
     res.locals.storeSettings = settings;
+    res.locals.store = {
+      ...config.store,
+      legalName: String(settings.legalName || config.store.legalName || '').trim(),
+      nit: String(settings.nit || config.store.nit || '').trim(),
+      city: String(settings.city || config.store.city || 'Medellín, Antioquia').trim(),
+      email: String(settings.email || config.store.email || '').trim(),
+      whatsapp: String(settings.whatsapp || config.store.whatsapp || '').trim(),
+    };
     res.locals.seo = {
       origin,
       canonicalUrl: `${origin}${cleanPath}`,

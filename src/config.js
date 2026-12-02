@@ -79,12 +79,13 @@ export const config = {
   // Información Legal del Comercio (Colombia)
   store: {
     name: env.STORE_NAME || 'ShopUniverses',
-    nit: env.STORE_NIT || '',
-    city: env.STORE_CITY || 'Bogotá D.C.',
-    address: env.STORE_ADDRESS || 'Colombia',
+    legalName: (env.STORE_LEGAL_NAME || '').trim(),
+    nit: (env.STORE_NIT || '').trim(),
+    city: (env.STORE_CITY || 'Medellín, Antioquia').trim(),
+    address: (env.STORE_ADDRESS || 'Medellín, Antioquia, Colombia').trim(),
     phone: env.STORE_PHONE || '573001234567',
-    email: env.STORE_EMAIL || 'jaidimportando@gmail.com',
-    whatsapp: env.WHATSAPP_NUMBER || '573001234567',
+    email: (env.STORE_EMAIL || 'jaidimportando@gmail.com').trim(),
+    whatsapp: (env.WHATSAPP_NUMBER || '573001234567').trim(),
     shippingFlat: Number(env.SHIPPING_FLAT || 12000),
     freeShippingMin: Number(env.FREE_SHIPPING_MIN || 100000),
     holdMinutes: Number(env.HOLD_MINUTES || 15),
