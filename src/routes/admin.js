@@ -18,6 +18,7 @@ import { parseBulkCatalogFile, importCatalogItems, exportCatalogCsv } from '../l
 import {
   getStoreSettings,
   updateStoreSettings,
+  applyFlashSale,
   saveCoupon,
   listCoupons,
   toggleCouponActive,
@@ -30,6 +31,7 @@ import {
   ordersToCsv,
   archiveClosedOrders,
   purgeCancelledOrders,
+  createExternalSale,
   getOrderByCode,
   markOrderPaid,
   markOrderShipped,
@@ -260,6 +262,99 @@ router.post(
         ? `Se eliminaron ${deletedCount} pedido(s) cancelado(s).`
         : 'No había pedidos cancelados para eliminar.';
     res.redirect(`/admin/pedidos?ok=${encodeURIComponent(msg)}`);
+  }),
+);
+
+async function loadExternalSaleProducts() {
+  const [{ productos }, stockMap, settings] = await Promise.all([
+    getCatalog({ includeInactive: false }),
+    getStockMap(),
+    getStoreSettings(),
+  ]);
+  return productos
+    .map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      categoria: p.categoria,
+      precioVenta: applyFlashSale(p.precio_referencia, settings.flashSale).precio,
+      stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+    }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+router.get(
+  '/pedidos/nueva-venta',
+  asyncHandler(async (req, res) => {
+    const products = await loadExternalSaleProducts();
+    res.render('admin/external-sale', {
+      title: 'Registrar Venta Externa',
+      products,
+      draft: {},
+      error: null,
+    });
+  }),
+);
+
+router.post(
+  '/pedidos/nueva-venta',
+  asyncHandler(async (req, res) => {
+    const rawIds = Array.isArray(req.body?.productId)
+      ? req.body.productId
+      : req.body?.productId
+        ? [req.body.productId]
+        : [];
+    const rawQtys = Array.isArray(req.body?.qty)
+      ? req.body.qty
+      : req.body?.qty
+        ? [req.body.qty]
+        : [];
+    const items = rawIds
+      .map((id, i) => ({ id: String(id || '').trim(), qty: Number(rawQtys[i] || 1) }))
+      .filter((it) => it.id);
+
+    const draft = {
+      customerName: String(req.body?.customerName || '').trim(),
+      customerPhone: String(req.body?.customerPhone || '').trim(),
+      customerEmail: String(req.body?.customerEmail || '').trim(),
+      customerCity: String(req.body?.customerCity || '').trim(),
+      notes: String(req.body?.notes || '').trim(),
+      channel: String(req.body?.channel || 'presencial').trim(),
+      paymentMethod: String(req.body?.paymentMethod || 'efectivo').trim(),
+      paymentRef: String(req.body?.paymentRef || '').trim(),
+      discount: Number(req.body?.discount) || 0,
+      shipping: Number(req.body?.shipping) || 0,
+      status: String(req.body?.status || 'entregado').trim(),
+    };
+
+    try {
+      const order = await createExternalSale({
+        items,
+        customer: {
+          name: draft.customerName,
+          phone: draft.customerPhone,
+          email: draft.customerEmail,
+          city: draft.customerCity,
+          notes: draft.notes,
+        },
+        channel: draft.channel,
+        paymentMethod: draft.paymentMethod,
+        paymentRef: draft.paymentRef,
+        discount: draft.discount,
+        shipping: draft.shipping,
+        status: draft.status,
+        actor: req.admin,
+      });
+      res.redirect(`/admin/pedidos/${encodeURIComponent(order.code)}`);
+    } catch (err) {
+      const status = Number.isInteger(err?.status) && err.status < 500 ? err.status : 400;
+      const products = await loadExternalSaleProducts();
+      res.status(status).render('admin/external-sale', {
+        title: 'Registrar Venta Externa',
+        products,
+        draft,
+        error: err?.message || 'No se pudo registrar la venta externa.',
+      });
+    }
   }),
 );
 

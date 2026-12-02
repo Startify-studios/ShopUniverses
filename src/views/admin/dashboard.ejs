@@ -2,11 +2,12 @@
 <div class="page-head">
   <h1>Resumen del Negocio</h1>
   <div class="row">
+    <a class="btn" href="/admin/pedidos/nueva-venta">+ Registrar venta externa</a>
     <% if (admin.isOwner) { %>
     <a class="btn secondary" href="/admin/pedidos/exportar.csv">Descargar ventas (CSV)</a>
     <% } %>
     <a class="btn secondary" href="/admin/campanas">Campañas & Cupones</a>
-    <a class="btn" href="/admin/pedidos">Ver pedidos</a>
+    <a class="btn secondary" href="/admin/pedidos">Ver pedidos</a>
   </div>
 </div>
 

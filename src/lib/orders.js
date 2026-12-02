@@ -9,6 +9,7 @@ import {
   InventoryError,
   confirmReservation,
   cancelReservationAsAdmin,
+  recordStockMovement,
 } from './inventory.js';
 import {
   getStoreSettings,
@@ -603,6 +604,186 @@ function escapeCsvCell(val) {
   return s;
 }
 
+export const EXTERNAL_CHANNELS = ['presencial', 'whatsapp', 'instagram', 'otro'];
+export const EXTERNAL_PAYMENT_METHODS = ['efectivo', 'transferencia', 'datafono', 'otro'];
+
+/**
+ * Registra una venta externa (presencial, WhatsApp, Instagram, etc.) desde el panel admin.
+ * Descuenta stock atómicamente en Firestore y registra cada salida en el Kardex.
+ */
+export async function createExternalSale({
+  items: rawItems = [],
+  customer: rawCustomer = {},
+  channel = 'presencial',
+  paymentMethod = 'efectivo',
+  paymentRef = '',
+  discount = 0,
+  shipping = 0,
+  status = 'entregado',
+  actor = {},
+}) {
+  const normChannel = EXTERNAL_CHANNELS.includes(String(channel || '').trim().toLowerCase())
+    ? String(channel).trim().toLowerCase()
+    : 'presencial';
+  const normPay = EXTERNAL_PAYMENT_METHODS.includes(String(paymentMethod || '').trim().toLowerCase())
+    ? String(paymentMethod).trim().toLowerCase()
+    : 'efectivo';
+  const normStatus = String(status || '').trim().toLowerCase() === 'pagado' ? 'pagado' : 'entregado';
+
+  const customerName = String(rawCustomer?.name || '').trim();
+  if (customerName.length < 2) {
+    throw new InventoryError('Ingresa el nombre del cliente (mínimo 2 caracteres).', 400);
+  }
+  const customerPhone = String(rawCustomer?.phone || '').trim().slice(0, 30);
+  const customerEmail = String(rawCustomer?.email || '').trim().toLowerCase().slice(0, 120);
+  const customerCity = String(rawCustomer?.city || '').trim().slice(0, 80) || 'Medellín';
+  const customerNotes = String(rawCustomer?.notes || '').trim().slice(0, 300);
+
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    throw new InventoryError('Agrega al menos un producto a la venta externa.', 400);
+  }
+  if (rawItems.length > 40) {
+    throw new InventoryError('Demasiados productos en una sola venta.', 400);
+  }
+
+  const mergedQty = new Map();
+  for (const row of rawItems) {
+    const id = String(row?.id || '').trim();
+    const qty = Number(row?.qty);
+    if (!id) continue;
+    if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+      throw new InventoryError('Las cantidades deben ser números enteros entre 1 y 50.', 400);
+    }
+    mergedQty.set(id, (mergedQty.get(id) || 0) + qty);
+  }
+  if (mergedQty.size === 0) {
+    throw new InventoryError('Agrega al menos un producto válido a la venta.', 400);
+  }
+
+  const { byId: productMap } = await getCatalog({ includeInactive: true });
+  const settings = await getStoreSettings();
+  const orderItems = [];
+  let subtotal = 0;
+
+  for (const [id, qty] of mergedQty.entries()) {
+    const prod = productMap.get(id);
+    if (!prod) throw new InventoryError(`Producto no encontrado: ${id}`, 400);
+    const unitPrice = applyFlashSale(prod.precio_referencia, settings.flashSale).precio;
+    const lineTotal = unitPrice * qty;
+    orderItems.push({
+      tipo: 'producto',
+      id: prod.id,
+      nombre: prod.nombre,
+      imagen: prod.imagen,
+      origen: 'venta_externa',
+      qty,
+      unitPrice,
+      lineTotal,
+    });
+    subtotal += lineTotal;
+  }
+
+  const cleanDiscount = Math.min(subtotal, Math.max(0, Math.round(Number(discount) || 0)));
+  const cleanShipping = Math.max(0, Math.round(Number(shipping) || 0));
+  const total = Math.max(0, subtotal - cleanDiscount) + cleanShipping;
+
+  const db = getDb();
+  const code = generateOrderCode();
+  const stamp = nowIso();
+  const prodIds = [...mergedQty.keys()];
+  const actorEmail = String(actor?.email || 'admin').trim().toLowerCase();
+  const actorName = String(actor?.name || actorEmail).trim();
+
+  const { orderDoc, stockChanges } = await db.runTransaction(async (tx) => {
+    const stockRefs = prodIds.map((id) => db.collection(STOCK_COL).doc(id));
+    const stockSnaps = await Promise.all(stockRefs.map((ref) => tx.get(ref)));
+
+    const changes = [];
+    prodIds.forEach((id, idx) => {
+      const qty = mergedQty.get(id);
+      const snap = stockSnaps[idx];
+      const previousStock = snap.exists ? Number(snap.data().Cantidad) || 0 : 0;
+      if (previousStock < qty) {
+        const prodName = productMap.get(id)?.nombre || id;
+        throw new InventoryError(
+          `Stock insuficiente para "${prodName}" (disponible: ${previousStock}, solicitado: ${qty}).`,
+          409,
+        );
+      }
+      const nextStock = previousStock - qty;
+      changes.push({
+        ref: stockRefs[idx],
+        productId: id,
+        productName: productMap.get(id)?.nombre || id,
+        previousStock,
+        newStock: nextStock,
+        delta: -qty,
+      });
+    });
+
+    for (const ch of changes) {
+      tx.set(ch.ref, { Cantidad: ch.newStock }, { merge: true });
+    }
+
+    const doc = {
+      code,
+      status: normStatus,
+      source: 'venta_externa',
+      channel: normChannel,
+      createdBy: actorEmail,
+      createdByName: actorName,
+      paymentMethod: normPay,
+      paymentRef: String(paymentRef || '').trim().slice(0, 80) || null,
+      deliveryMethod: cleanShipping > 0 ? 'envio' : 'entrega_personal',
+      customer: {
+        name: customerName,
+        email: customerEmail,
+        phone: customerPhone,
+        document: '',
+        department: '',
+        city: customerCity,
+        address: cleanShipping > 0 ? customerCity : 'Entrega en persona',
+        notes: customerNotes,
+      },
+      items: orderItems,
+      subtotal,
+      discount: cleanDiscount,
+      couponCode: null,
+      shipping: cleanShipping,
+      total,
+      reservationIds: [],
+      createdAt: stamp,
+      paidAt: stamp,
+      deliveredAt: normStatus === 'entregado' ? stamp : null,
+      expiresAt: stamp,
+      archived: false,
+    };
+
+    tx.set(db.collection(ORDERS_COL).doc(code), doc);
+    return { orderDoc: doc, stockChanges: changes };
+  });
+
+  // Registrar salidas en Kardex (no bloquea la venta si falla el log)
+  for (const ch of stockChanges) {
+    try {
+      await recordStockMovement({
+        productId: ch.productId,
+        productName: ch.productName,
+        previousStock: ch.previousStock,
+        newStock: ch.newStock,
+        delta: ch.delta,
+        reason: 'venta_externa',
+        note: `Venta ${code} (${normChannel})`,
+        actor: actorEmail,
+      });
+    } catch (err) {
+      console.warn('[orders] No se pudo registrar Kardex de venta externa:', err?.message || err);
+    }
+  }
+
+  return orderDoc;
+}
+
 /** Genera un CSV compatible con Excel en español (BOM UTF-8 y separador ';') de los pedidos. */
 export function ordersToCsv(orders = []) {
   const header = [
@@ -610,6 +791,8 @@ export function ordersToCsv(orders = []) {
     'Fecha',
     'Estado',
     'Archivado',
+    'Canal',
+    'RegistradoPor',
     'Cliente',
     'Email',
     'Telefono',
@@ -635,6 +818,8 @@ export function ordersToCsv(orders = []) {
       o.createdAt || '',
       o.status || '',
       o.archived ? 'Si' : 'No',
+      o.source === 'venta_externa' ? `Externa (${o.channel || 'presencial'})` : 'Tienda web',
+      o.createdByName || o.createdBy || 'Cliente web',
       o.customer?.name || '',
       o.customer?.email || '',
       o.customer?.phone || '',
