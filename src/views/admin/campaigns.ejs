@@ -1,8 +1,16 @@
 <%- include('head') %>
 <div class="page-head">
   <h1>Campañas, Evento Flash & Cupones</h1>
+  <% if (!admin.isOwner) { %>
+    <span class="badge">Solo lectura</span>
+  <% } %>
 </div>
 
+<% if (locals.ok) { %>
+  <div class="alert-ok"><%= ok %></div>
+<% } %>
+
+<% if (admin.isOwner) { %>
 <div class="grid cols-2">
   <div class="card">
     <h2>Evento Flash Global (Toda la tienda)</h2>
@@ -25,6 +33,12 @@
       </label>
       <button type="submit">Guardar Evento Flash</button>
     </form>
+    <% if (settings.flashSale?.active || settings.flashSale?.title || Number(settings.flashSale?.percent) > 0) { %>
+    <form method="post" action="/admin/campanas/flash/limpiar" style="margin-top:10px;">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button type="submit" class="sm danger">Desactivar y limpiar Evento Flash</button>
+    </form>
+    <% } %>
   </div>
 
   <div class="card">
@@ -65,9 +79,27 @@
     </form>
   </div>
 </div>
+<% } else { %>
+<div class="card">
+  <h2>Evento Flash Global</h2>
+  <% if (settings.flashSale?.active) { %>
+    <p><strong>Activo:</strong> <%= settings.flashSale.title || 'Descuento Global' %> — <strong><%= settings.flashSale.percent %>% OFF</strong></p>
+  <% } else { %>
+    <p class="muted">No hay ningún Evento Flash activo en este momento.</p>
+  <% } %>
+</div>
+<% } %>
 
 <div class="card">
-  <h2>Cupones Activos e Historial</h2>
+  <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+    <h2 style="margin:0;">Cupones Activos e Historial</h2>
+    <% if (admin.isOwner && coupons.length) { %>
+    <form method="post" action="/admin/campanas/cupones/limpiar">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <button class="sm danger" type="submit">Limpiar inactivos / agotados</button>
+    </form>
+    <% } %>
+  </div>
   <% if (!coupons.length) { %>
     <p class="muted">No hay cupones creados todavía.</p>
   <% } else { %>
@@ -78,7 +110,7 @@
         <th>Usos</th>
         <th>Mínimo</th>
         <th>Estado</th>
-        <th class="right">Acción</th>
+        <% if (admin.isOwner) { %><th class="right">Acción</th><% } %>
       </tr>
       <% coupons.forEach(function (c) { %>
       <tr>
@@ -87,12 +119,20 @@
         <td><%= c.usedCount || 0 %> / <%= c.maxUses %></td>
         <td><%= fmtCOP(c.minSubtotal || 0) %></td>
         <td><span class="badge <%= c.active ? 'pagado' : 'cancelado' %>"><%= c.active ? 'Activo' : 'Inactivo' %></span></td>
+        <% if (admin.isOwner) { %>
         <td class="right">
-          <form method="post" action="/admin/campanas/cupones/<%= c.code %>/toggle" style="display:inline;">
-            <input type="hidden" name="_csrf" value="<%= csrf %>">
-            <button class="sm secondary" type="submit"><%= c.active ? 'Desactivar' : 'Activar' %></button>
-          </form>
+          <div class="row" style="justify-content:flex-end;">
+            <form method="post" action="/admin/campanas/cupones/<%= c.code %>/toggle" style="display:inline;">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="sm secondary" type="submit"><%= c.active ? 'Desactivar' : 'Activar' %></button>
+            </form>
+            <form method="post" action="/admin/campanas/cupones/<%= c.code %>/eliminar" style="display:inline;">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="sm danger" type="submit">Eliminar</button>
+            </form>
+          </div>
         </td>
+        <% } %>
       </tr>
       <% }); %>
     </table>

@@ -1,15 +1,80 @@
 <%- include('head') %>
 <div class="page-head">
-  <h1>Pedidos</h1>
+  <h1>Pedidos<%= locals.showArchived ? ' (Archivados)' : '' %></h1>
   <div class="row">
-    <a class="btn sm <%= !activeStatus ? '' : 'secondary' %>" href="/admin/pedidos">Todos</a>
-    <a class="btn sm <%= activeStatus === 'pendiente' ? '' : 'secondary' %>" href="/admin/pedidos?estado=pendiente">Pendientes</a>
-    <a class="btn sm <%= activeStatus === 'pagado' ? '' : 'secondary' %>" href="/admin/pedidos?estado=pagado">Pagados</a>
-    <a class="btn sm <%= activeStatus === 'enviado' ? '' : 'secondary' %>" href="/admin/pedidos?estado=enviado">Enviados</a>
-    <a class="btn sm <%= activeStatus === 'entregado' ? '' : 'secondary' %>" href="/admin/pedidos?estado=entregado">Entregados</a>
-    <a class="btn sm <%= activeStatus === 'cancelado' ? '' : 'secondary' %>" href="/admin/pedidos?estado=cancelado">Cancelados</a>
+    <a class="btn sm <%= !activeStatus && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos">Activos</a>
+    <a class="btn sm <%= activeStatus === 'pendiente' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=pendiente">Pendientes</a>
+    <a class="btn sm <%= activeStatus === 'pagado' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=pagado">Pagados</a>
+    <a class="btn sm <%= activeStatus === 'enviado' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=enviado">Enviados</a>
+    <a class="btn sm <%= activeStatus === 'entregado' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=entregado">Entregados</a>
+    <a class="btn sm <%= activeStatus === 'cancelado' && !locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?estado=cancelado">Cancelados</a>
+    <a class="btn sm <%= locals.showArchived ? '' : 'secondary' %>" href="/admin/pedidos?archivados=1">Archivados</a>
   </div>
 </div>
+
+<% if (locals.ok) { %>
+  <div class="alert-ok"><%= ok %></div>
+<% } %>
+
+<% if (admin.isOwner) { %>
+<div class="grid cols-2">
+  <div class="card">
+    <h2>Exportar resumen de ventas (Excel / CSV)</h2>
+    <form method="get" action="/admin/pedidos/exportar.csv" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="grid cols-2">
+        <label>
+          <span>Desde</span>
+          <input type="date" name="from">
+        </label>
+        <label>
+          <span>Hasta</span>
+          <input type="date" name="to">
+        </label>
+      </div>
+      <div class="row">
+        <select name="estado" style="max-width:200px;">
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="pagado">Pagados</option>
+          <option value="enviado">Enviados</option>
+          <option value="entregado">Entregados</option>
+          <option value="cancelado">Cancelados</option>
+        </select>
+        <label class="check-row" style="flex-direction:row;">
+          <input type="checkbox" name="incluirArchivados" value="1">
+          Incluir archivados
+        </label>
+      </div>
+      <div>
+        <button type="submit" class="sm">Descargar CSV para Excel</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Limpieza de resumen</h2>
+    <p class="muted" style="font-size:0.86rem; margin-top:0;">
+      Descarga primero tu CSV. Archivar limpia el resumen manteniendo el respaldo en la pestaña <strong>Archivados</strong>.
+    </p>
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <form method="post" action="/admin/pedidos/archivar" style="display:flex; flex-direction:column; gap:8px;">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <label class="check-row" style="flex-direction:row;">
+          <input type="checkbox" name="includePaid" value="on">
+          Archivar también pedidos en estado "pagado" (además de entregados)
+        </label>
+        <div>
+          <button type="submit" class="sm secondary">Archivar pedidos cerrados</button>
+        </div>
+      </form>
+      <form method="post" action="/admin/pedidos/limpiar-cancelados">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <button type="submit" class="sm danger">Eliminar pedidos cancelados</button>
+      </form>
+    </div>
+  </div>
+</div>
+<% } %>
 
 <div class="card">
   <% if (!orders.length) { %>
@@ -26,7 +91,7 @@
       <% orders.forEach(function (o) { %>
       <tr>
         <td><a href="/admin/pedidos/<%= o.code %>"><%= o.code %></a><br><small class="muted"><%= fmtDate(o.createdAt) %></small></td>
-        <td><%= o.customer?.name || '' %><br><small class="muted"><%= o.customer?.city || '' %>, <%= o.customer?.department || '' %></small></td>
+        <td><%= o.customer?.name || '' %><br><small class="muted"><%= o.deliveryMethod === 'entrega_personal' ? 'Entrega en persona (Medellín)' : ((o.customer?.city || '') + (o.customer?.department ? ', ' + o.customer.department : '')) %></small></td>
         <td><%= o.paymentMethod %></td>
         <td class="right"><%= fmtCOP(o.total) %></td>
         <td><span class="badge <%= o.status %>"><%= o.status %></span></td>

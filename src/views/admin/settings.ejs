@@ -1,6 +1,84 @@
 <%- include('head') %>
 <div class="page-head">
-  <h1>Ajustes de Tienda</h1>
+  <h1>Ajustes de Tienda & Equipo</h1>
+</div>
+
+<% if (locals.ok) { %>
+  <div class="alert-ok"><%= ok %></div>
+<% } %>
+<% if (locals.err) { %>
+  <div class="alert-err"><%= err %></div>
+<% } %>
+
+<div class="card">
+  <h2>Equipo y Accesos (Colaboradores)</h2>
+  <p class="muted" style="font-size:0.88rem; margin-top:0;">
+    Crea accesos para tus vendedoras o colaboradores. El rol <strong>Vendedora</strong> puede gestionar pedidos y PQRS y consultar inventario/productos (sin ver costos ni modificar stock, catálogo o ajustes).
+  </p>
+
+  <form method="post" action="/admin/ajustes/equipo" class="grid cols-2" autocomplete="off" style="margin-bottom:20px;">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label>
+      <span>Nombre completo</span>
+      <input name="name" required placeholder="Ej. Valentina Galindo Peña">
+    </label>
+    <label>
+      <span>Usuario o correo electrónico</span>
+      <input type="text" name="email" required autocomplete="off" placeholder="Ej. valentina o correo@ejemplo.com">
+    </label>
+    <label>
+      <span>Contraseña temporal (mínimo 10 caracteres)</span>
+      <input type="password" name="password" required minlength="10" autocomplete="new-password">
+    </label>
+    <label>
+      <span>Rol de acceso</span>
+      <select name="role">
+        <option value="seller" selected>Vendedora (Pedidos y PQRS · Solo lectura inventario/productos sin costos)</option>
+        <option value="owner">Dueño / Administrador principal (Acceso total)</option>
+      </select>
+    </label>
+    <div><button type="submit">Crear / Actualizar Colaborador</button></div>
+  </form>
+
+  <% if (locals.team && team.length) { %>
+  <table>
+    <tr>
+      <th>Nombre</th>
+      <th>Usuario / Correo</th>
+      <th>Rol</th>
+      <th>Estado</th>
+      <th class="right">Acciones</th>
+    </tr>
+    <% team.forEach(function (u) { %>
+    <tr>
+      <td><strong><%= u.name %></strong></td>
+      <td><%= u.email %></td>
+      <td><span class="badge <%= u.role === 'owner' ? 'pagado' : '' %>"><%= u.role === 'owner' ? 'Dueño' : 'Vendedora' %></span></td>
+      <td><span class="badge <%= u.active ? 'pagado' : 'cancelado' %>"><%= u.active ? 'Activo' : 'Pausado' %></span></td>
+      <td class="right">
+        <div class="row" style="justify-content:flex-end;">
+          <% if (u.email !== admin.email) { %>
+          <form method="post" action="/admin/ajustes/equipo/toggle" style="display:inline;">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="email" value="<%= u.email %>">
+            <input type="hidden" name="active" value="<%= u.active ? '0' : '1' %>">
+            <button type="submit" class="sm <%= u.active ? 'danger' : 'secondary' %>"><%= u.active ? 'Pausar' : 'Activar' %></button>
+          </form>
+          <% } %>
+          <form method="post" action="/admin/ajustes/equipo/password" class="row" style="flex-wrap:nowrap;" autocomplete="off">
+            <input type="hidden" name="_csrf" value="<%= csrf %>">
+            <input type="hidden" name="email" value="<%= u.email %>">
+            <input type="password" name="newPassword" required minlength="10" autocomplete="new-password" placeholder="Nueva clave (10+)" style="width:155px; min-height:34px; padding:4px 10px; font-size:0.82rem;">
+            <button type="submit" class="sm secondary">Cambiar clave</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    <% }); %>
+  </table>
+  <% } else { %>
+    <p class="muted">Aún no hay usuarios adicionales registrados en Firestore.</p>
+  <% } %>
 </div>
 
 <div class="card">

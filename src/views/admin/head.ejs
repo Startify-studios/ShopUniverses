@@ -112,8 +112,9 @@
         ['/admin/productos', 'Productos'],
         ['/admin/campanas', 'Campañas & Cupones'],
         ['/admin/inventario', 'Inventario'],
-        ['/admin/ajustes', 'Ajustes']
-      ]; %>
+      ];
+      if (admin.isOwner) nav.push(['/admin/ajustes', 'Ajustes & Equipo']);
+      %>
       <% nav.forEach(function (n) {
         const on = n[0] === '/admin' ? currentPath === '/admin' || currentPath === '/admin/' : currentPath.startsWith(n[0]);
       %>
@@ -126,7 +127,8 @@
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <button class="secondary sm" type="submit">Cerrar sesión</button>
       </form>
-      <span class="muted"><%= admin.email %></span>
+      <span class="muted"><strong><%= admin.name || admin.email %></strong></span>
+      <span class="muted" style="font-size:0.78rem;"><%= admin.email %> · <%= admin.isOwner ? 'Dueño' : 'Vendedora' %></span>
     </div>
   </aside>
   <main class="main">

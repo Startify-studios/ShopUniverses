@@ -24,6 +24,9 @@ export function createFakeFirestore(initial = {}) {
         if (!data.has(ref.path)) throw new Error(`No document to update: ${ref.path}`);
         data.set(ref.path, { ...data.get(ref.path), ...structuredClone(v) });
       },
+      delete: async () => {
+        data.delete(ref.path);
+      },
     };
     return ref;
   };

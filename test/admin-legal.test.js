@@ -273,3 +273,205 @@ test('ensureAdminFromEnv crea el admin en Firestore y changeAdminPassword invali
   const okAfter = await verifyAdminCredentials(config.adminEmail, 'NuevaClaveSegura2026!');
   assert.equal(okAfter?.email, config.adminEmail);
 });
+
+test('Roles y gestión de equipo: Vendedora gestiona pedidos pero no ve costos ni modifica inventario/ajustes', async () => {
+  const { cookie: ownerCookie, csrf: ownerCsrf } = await loginAsAdmin();
+
+  // Owner crea a Valentina como vendedora con usuario personalizado desde /admin/ajustes/equipo
+  const createRes = await postForm(
+    '/admin/ajustes/equipo',
+    {
+      _csrf: ownerCsrf,
+      name: 'Valentina Galindo Peña',
+      email: 'valentina.galindo',
+      password: 'ClaveValentina2026!',
+      role: 'seller',
+    },
+    ownerCookie,
+  );
+  assert.equal(createRes.status, 302);
+
+  // Login como Valentina usando su usuario personalizado
+  const loginRes = await postForm('/admin/login', {
+    email: 'valentina.galindo',
+    password: 'ClaveValentina2026!',
+  });
+  assert.equal(loginRes.status, 302);
+  const sellerCookie = (loginRes.headers.get('set-cookie') || '').split(';')[0];
+  assert.ok(sellerCookie.startsWith('su_admin='));
+
+  // Obtiene CSRF de su sesión desde /admin
+  const dashRes = await fetch(`${base}/admin`, { headers: { Cookie: sellerCookie } });
+  assert.equal(dashRes.status, 200);
+  const dashHtml = await dashRes.text();
+  const csrfMatch = dashHtml.match(/name="_csrf" value="([^"]+)"/);
+  assert.ok(csrfMatch);
+  const sellerCsrf = csrfMatch[1];
+  assert.ok(!dashHtml.includes('/admin/ajustes'));
+  assert.ok(!dashHtml.includes('/admin/pedidos/exportar.csv'));
+
+  // Puede ver productos SIN costos ni botón de editar
+  const prodRes = await fetch(`${base}/admin/productos`, { headers: { Cookie: sellerCookie } });
+  assert.equal(prodRes.status, 200);
+  const prodHtml = await prodRes.text();
+  assert.ok(!prodHtml.includes('Costo:'));
+  assert.ok(!prodHtml.includes('+ Nuevo producto'));
+
+  // Puede ver inventario en modo solo lectura, pero NO modificar stock (403)
+  const invRes = await fetch(`${base}/admin/inventario`, { headers: { Cookie: sellerCookie } });
+  assert.equal(invRes.status, 200);
+  const invPost = await postForm(
+    '/admin/inventario/11-minas-bts/stock',
+    { _csrf: sellerCsrf, stock: '99' },
+    sellerCookie,
+  );
+  assert.equal(invPost.status, 403);
+
+  // Bloqueada (403) en ajustes, exportación CSV y mutaciones de campañas/productos
+  assert.equal(
+    (await fetch(`${base}/admin/ajustes`, { headers: { Cookie: sellerCookie } })).status,
+    403,
+  );
+  assert.equal(
+    (await fetch(`${base}/admin/pedidos/exportar.csv`, { headers: { Cookie: sellerCookie } })).status,
+    403,
+  );
+  assert.equal(
+    (await fetch(`${base}/admin/productos/nuevo`, { headers: { Cookie: sellerCookie } })).status,
+    403,
+  );
+  const cupPost = await postForm(
+    '/admin/campanas/cupones',
+    { _csrf: sellerCsrf, code: 'VALE10', type: 'percent', value: '10', maxUses: '5' },
+    sellerCookie,
+  );
+  assert.equal(cupPost.status, 403);
+
+  // Sí puede gestionar pedidos (ej. marcar pagado)
+  const ord = await createOrder({
+    paymentMethod: 'manual',
+    deliveryMethod: 'entrega_personal',
+    customer: {
+      name: 'Cliente Medellín',
+      email: 'cliente@medellin.co',
+      phone: '3001112233',
+      acceptTerms: true,
+    },
+    items: [{ tipo: 'producto', id: 'atari-sapito', qty: 1, origen: 'catalogo' }],
+  });
+  const paidRes = await postForm(
+    `/admin/pedidos/${ord.code}/pagado`,
+    { _csrf: sellerCsrf, paymentRef: 'VAL-01' },
+    sellerCookie,
+  );
+  assert.equal(paidRes.status, 302);
+  assert.equal(orderOf(ord.code).status, 'pagado');
+
+  // Owner pausa a Valentina y su login queda bloqueado
+  const pauseRes = await postForm(
+    '/admin/ajustes/equipo/toggle',
+    { _csrf: ownerCsrf, email: 'valentina.galindo', active: '0' },
+    ownerCookie,
+  );
+  assert.equal(pauseRes.status, 302);
+  const blockedLogin = await postForm('/admin/login', {
+    email: 'valentina.galindo',
+    password: 'ClaveValentina2026!',
+  });
+  assert.equal(blockedLogin.status, 401);
+});
+
+test('Exportación CSV de ventas, archivado/limpieza de pedidos y limpieza de cupones/Flash', async () => {
+  const { cookie, csrf } = await loginAsAdmin();
+
+  // Crear 2 pedidos: uno entregado y uno cancelado
+  const o1 = await createOrder({
+    paymentMethod: 'manual',
+    deliveryMethod: 'entrega_personal',
+    customer: {
+      name: 'Laura Gómez',
+      email: 'laura@ejemplo.com',
+      phone: '3005556677',
+      acceptTerms: true,
+    },
+    items: [{ tipo: 'producto', id: 'atari-sapito', qty: 1, origen: 'catalogo' }],
+  });
+  await postForm(`/admin/pedidos/${o1.code}/pagado`, { _csrf: csrf }, cookie);
+  await postForm(`/admin/pedidos/${o1.code}/enviar`, { _csrf: csrf, tracking: 'GUIA-1' }, cookie);
+  await postForm(`/admin/pedidos/${o1.code}/entregado`, { _csrf: csrf }, cookie);
+
+  const o2 = await createOrder({
+    paymentMethod: 'manual',
+    deliveryMethod: 'entrega_personal',
+    customer: {
+      name: 'Pedido Prueba',
+      email: 'prueba@ejemplo.com',
+      phone: '3009998877',
+      acceptTerms: true,
+    },
+    items: [{ tipo: 'producto', id: '11-minas-bts', qty: 1, origen: 'catalogo' }],
+  });
+  await postForm(`/admin/pedidos/${o2.code}/cancelar`, { _csrf: csrf, reason: 'prueba' }, cookie);
+
+  // Descargar CSV de ventas (con BOM UTF-8 para Excel y separador ';')
+  const csvRes = await fetch(`${base}/admin/pedidos/exportar.csv`, { headers: { Cookie: cookie } });
+  assert.equal(csvRes.status, 200);
+  const csvBuf = Buffer.from(await csvRes.arrayBuffer());
+  assert.equal(csvBuf[0], 0xef);
+  assert.equal(csvBuf[1], 0xbb);
+  assert.equal(csvBuf[2], 0xbf);
+  const csvText = csvBuf.slice(3).toString('utf8');
+  assert.ok(csvText.startsWith('Codigo;Fecha;Estado;'));
+  assert.ok(csvText.includes(o1.code));
+  assert.ok(csvText.includes('Laura Gómez'));
+
+  // Archivar pedidos entregados: o1 pasa a archived=true y ya no aparece en activos
+  const archRes = await postForm('/admin/pedidos/archivar', { _csrf: csrf }, cookie);
+  assert.equal(archRes.status, 302);
+  assert.equal(orderOf(o1.code).archived, true);
+
+  const activeListHtml = await (
+    await fetch(`${base}/admin/pedidos`, { headers: { Cookie: cookie } })
+  ).text();
+  assert.ok(!activeListHtml.includes(o1.code));
+  const archivedListHtml = await (
+    await fetch(`${base}/admin/pedidos?archivados=1`, { headers: { Cookie: cookie } })
+  ).text();
+  assert.ok(archivedListHtml.includes(o1.code));
+
+  // Eliminar pedidos cancelados: o2 se elimina de Firestore
+  const purgeRes = await postForm('/admin/pedidos/limpiar-cancelados', { _csrf: csrf }, cookie);
+  assert.equal(purgeRes.status, 302);
+  assert.equal(orderOf(o2.code), undefined);
+
+  // Cupones y Flash: crear 2 cupones, desactivar uno, limpiar inactivos y eliminar el otro
+  await postForm(
+    '/admin/campanas/cupones',
+    { _csrf: csrf, code: 'TEMP1', type: 'percent', value: '10', maxUses: '5' },
+    cookie,
+  );
+  await postForm(
+    '/admin/campanas/cupones',
+    { _csrf: csrf, code: 'TEMP2', type: 'percent', value: '10', maxUses: '5' },
+    cookie,
+  );
+  await postForm('/admin/campanas/cupones/TEMP1/toggle', { _csrf: csrf }, cookie);
+  await postForm('/admin/campanas/cupones/limpiar', { _csrf: csrf }, cookie);
+  assert.equal(couponOf('TEMP1'), undefined);
+  assert.ok(couponOf('TEMP2'));
+
+  await postForm('/admin/campanas/cupones/TEMP2/eliminar', { _csrf: csrf }, cookie);
+  assert.equal(couponOf('TEMP2'), undefined);
+
+  // Limpiar Evento Flash
+  await postForm(
+    '/admin/campanas/flash',
+    { _csrf: csrf, active: 'on', title: 'Flash Test', percent: '20' },
+    cookie,
+  );
+  assert.equal(settingsOf().flashSale.active, true);
+  await postForm('/admin/campanas/flash/limpiar', { _csrf: csrf }, cookie);
+  assert.equal(settingsOf().flashSale.active, false);
+  assert.equal(settingsOf().flashSale.percent, 0);
+  assert.equal(settingsOf().flashSale.title, '');
+});
