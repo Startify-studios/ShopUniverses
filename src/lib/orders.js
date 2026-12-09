@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { getDb } from './firebase.js';
-import { getCatalog } from './catalog.js';
+import { getCatalog, expandItemsToStockUnits } from './catalog.js';
 import {
   InventoryError,
   confirmReservation,
@@ -195,20 +195,25 @@ export async function createOrder({
       const unitPrice =
         origen === 'spin'
           ? 0
-          : applyFlashSale(prod.precio_referencia, settings.flashSale).precio;
+          : applyFlashSale(prod.precio_referencia, settings.flashSale, prod).precio;
 
       orderItems.push({
         tipo,
         id: prod.id,
         nombre: prod.nombre,
         imagen: prod.imagen,
+        categoria: prod.categoria || '',
+        isCombo: Boolean(prod.isCombo),
         origen,
         qty,
         unitPrice,
         lineTotal: unitPrice * qty,
       });
 
-      requiredQty.set(prod.id, (requiredQty.get(prod.id) || 0) + qty);
+      const expanded = expandItemsToStockUnits([{ id: prod.id, qty }], productMap);
+      for (const unit of expanded) {
+        requiredQty.set(unit.id, (requiredQty.get(unit.id) || 0) + unit.qty);
+      }
       subtotal += unitPrice * qty;
     } else if (tipo === 'spin_base' || tipo === 'spin_premium') {
       const basePrice =
@@ -309,11 +314,12 @@ export async function createOrder({
 
     if (couponRef) {
       couponData = couponSnap.exists ? couponSnap.data() : null;
-      const discount = computeCouponDiscount(couponData, subtotal);
+      const discount = computeCouponDiscount(couponData, subtotal, orderItems);
       appliedCoupon = {
         code: discount.code,
         type: discount.type,
         value: discount.value,
+        scope: discount.scope,
         discountAmount: discount.discountAmount,
       };
       discountAmount = discount.discountAmount;
@@ -665,22 +671,28 @@ export async function createExternalSale({
   const orderItems = [];
   let subtotal = 0;
 
+  const stockUnits = new Map();
   for (const [id, qty] of mergedQty.entries()) {
     const prod = productMap.get(id);
     if (!prod) throw new InventoryError(`Producto no encontrado: ${id}`, 400);
-    const unitPrice = applyFlashSale(prod.precio_referencia, settings.flashSale).precio;
+    const unitPrice = applyFlashSale(prod.precio_referencia, settings.flashSale, prod).precio;
     const lineTotal = unitPrice * qty;
     orderItems.push({
       tipo: 'producto',
       id: prod.id,
       nombre: prod.nombre,
       imagen: prod.imagen,
+      categoria: prod.categoria || '',
+      isCombo: Boolean(prod.isCombo),
       origen: 'venta_externa',
       qty,
       unitPrice,
       lineTotal,
     });
     subtotal += lineTotal;
+    for (const unit of expandItemsToStockUnits([{ id: prod.id, qty }], productMap)) {
+      stockUnits.set(unit.id, (stockUnits.get(unit.id) || 0) + unit.qty);
+    }
   }
 
   const cleanDiscount = Math.min(subtotal, Math.max(0, Math.round(Number(discount) || 0)));
@@ -690,7 +702,7 @@ export async function createExternalSale({
   const db = getDb();
   const code = generateOrderCode();
   const stamp = nowIso();
-  const prodIds = [...mergedQty.keys()];
+  const prodIds = [...stockUnits.keys()];
   const actorEmail = String(actor?.email || 'admin').trim().toLowerCase();
   const actorName = String(actor?.name || actorEmail).trim();
 
@@ -700,7 +712,7 @@ export async function createExternalSale({
 
     const changes = [];
     prodIds.forEach((id, idx) => {
-      const qty = mergedQty.get(id);
+      const qty = stockUnits.get(id);
       const snap = stockSnaps[idx];
       const previousStock = snap.exists ? Number(snap.data().Cantidad) || 0 : 0;
       if (previousStock < qty) {

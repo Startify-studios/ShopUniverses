@@ -41,6 +41,105 @@
         </div>
     </section>
 
+    <% if (locals.showcase && showcase.items && showcase.items.length > 0) { %>
+    <section class="section home-showcase" aria-label="<%= showcase.title %>">
+        <div class="showcase-head">
+            <div>
+                <div class="eyebrow"><%= showcase.eyebrow %></div>
+                <h2><%= showcase.title %></h2>
+                <p class="showcase-sub"><%= showcase.subtitle %></p>
+            </div>
+            <div class="showcase-controls">
+                <button type="button" class="showcase-arrow" data-showcase-scroll="-1" data-target="showcase-main-track" aria-label="Anterior">&#8249;</button>
+                <button type="button" class="showcase-arrow" data-showcase-scroll="1" data-target="showcase-main-track" aria-label="Siguiente">&#8250;</button>
+                <a class="btn-link btn-link--ghost showcase-all-link" href="/catalogo">Ver catálogo →</a>
+            </div>
+        </div>
+
+        <div id="showcase-main-track" class="showcase-track">
+            <% showcase.items.forEach(function (p) {
+                const imgUrl = p.imagen && (p.imagen.startsWith('/') || p.imagen.startsWith('http')) ? p.imagen : '/' + String(p.imagen || '').replace(/^\.?\//, '');
+                const photoCount = Array.isArray(p.imagenes) ? p.imagenes.length : 1;
+            %>
+            <article class="card showcase-card" data-product-id="<%= p.id %>" tabindex="0" role="button" aria-label="Ver detalles de <%= p.nombre %>">
+                <div class="showcase-card__media">
+                    <img src="<%= imgUrl %>" alt="<%= p.nombre %>" loading="lazy">
+                    <div class="producto-badges">
+                        <% if (showcase.mode === 'new' || p.isNew) { %><span class="su-pill su-pill--new">Nuevo</span><% } %>
+                        <% if (p.descuento_porcentaje > 0) { %><span class="su-pill su-pill--sale">-<%= p.descuento_porcentaje %>%</span><% } %>
+                    </div>
+                    <% if (photoCount > 1) { %>
+                    <span class="producto-photo-count">1/<%= photoCount %></span>
+                    <% } %>
+                </div>
+                <div class="showcase-card__body">
+                    <small class="showcase-card__cat"><%= p.categoria %></small>
+                    <h3><%= p.nombre %></h3>
+                    <div class="showcase-card__price">
+                        <% if (p.precio_original && p.precio_original > p.precio) { %>
+                            <del><%= fmtCOP(p.precio_original) %></del>
+                            <strong><%= fmtCOP(p.precio) %></strong>
+                        <% } else { %>
+                            <strong><%= fmtCOP(p.precio) %></strong>
+                        <% } %>
+                    </div>
+                    <span class="showcase-card__cta">Ver fotos y comprar →</span>
+                </div>
+            </article>
+            <% }); %>
+        </div>
+    </section>
+    <% } %>
+
+    <% if (locals.showcase && showcase.combos && showcase.combos.length > 0) { %>
+    <section class="section home-showcase home-showcase--combos" aria-label="Combos especiales">
+        <div class="showcase-head">
+            <div>
+                <div class="eyebrow">Ofertas Especiales</div>
+                <h2>Combos ShopUniverses</h2>
+                <p class="showcase-sub">Lleva combinaciones pensadas para ti con precio especial y stock en vivo.</p>
+            </div>
+            <div class="showcase-controls">
+                <button type="button" class="showcase-arrow" data-showcase-scroll="-1" data-target="showcase-combos-track" aria-label="Anterior">&#8249;</button>
+                <button type="button" class="showcase-arrow" data-showcase-scroll="1" data-target="showcase-combos-track" aria-label="Siguiente">&#8250;</button>
+            </div>
+        </div>
+
+        <div id="showcase-combos-track" class="showcase-track">
+            <% showcase.combos.forEach(function (c) {
+                const imgUrl = c.imagen && (c.imagen.startsWith('/') || c.imagen.startsWith('http')) ? c.imagen : '/' + String(c.imagen || '').replace(/^\.?\//, '');
+                const photoCount = Array.isArray(c.imagenes) ? c.imagenes.length : 1;
+            %>
+            <article class="card showcase-card showcase-card--combo" data-product-id="<%= c.id %>" tabindex="0" role="button" aria-label="Ver detalles del combo <%= c.nombre %>">
+                <div class="showcase-card__media">
+                    <img src="<%= imgUrl %>" alt="<%= c.nombre %>" loading="lazy">
+                    <div class="producto-badges">
+                        <span class="su-pill su-pill--combo">Combo</span>
+                        <% if (c.descuento_porcentaje > 0) { %><span class="su-pill su-pill--sale">-<%= c.descuento_porcentaje %>%</span><% } %>
+                    </div>
+                    <% if (photoCount > 1) { %>
+                    <span class="producto-photo-count">1/<%= photoCount %></span>
+                    <% } %>
+                </div>
+                <div class="showcase-card__body">
+                    <small class="showcase-card__cat"><%= (c.comboItems || []).length %> productos incluidos</small>
+                    <h3><%= c.nombre %></h3>
+                    <div class="showcase-card__price">
+                        <% if (c.precio_original && c.precio_original > c.precio) { %>
+                            <del><%= fmtCOP(c.precio_original) %></del>
+                            <strong><%= fmtCOP(c.precio) %></strong>
+                        <% } else { %>
+                            <strong><%= fmtCOP(c.precio) %></strong>
+                        <% } %>
+                    </div>
+                    <span class="showcase-card__cta">Ver contenido del combo →</span>
+                </div>
+            </article>
+            <% }); %>
+        </div>
+    </section>
+    <% } %>
+
     <section class="section home-paths">
         <div class="card home-path home-path--spin">
             <div>
@@ -67,4 +166,4 @@
     </section>
 </main>
 
-<%- include('partials/foot', { scripts: ['/assets/js/data.js', '/assets/js/carrito.js', '/assets/js/main.js'] }) %>
+<%- include('partials/foot', { scripts: ['/assets/js/data.js', '/assets/js/carrito.js', '/assets/js/main.js', '/assets/js/home.js'] }) %>

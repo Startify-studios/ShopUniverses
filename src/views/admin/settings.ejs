@@ -116,6 +116,10 @@
       <span>WhatsApp de confirmación (con indicativo 57)</span>
       <input name="whatsapp" value="<%= settings.whatsapp %>">
     </label>
+    <label>
+      <span>Días para mostrar "Recién llegados" en Inicio (1 a 90)</span>
+      <input type="number" name="newArrivalsDays" min="1" max="90" value="<%= settings.newArrivalsDays || 7 %>">
+    </label>
     <label style="grid-column:1 / -1;">
       <span>Instrucciones para pago manual (Nequi / Bancolombia)</span>
       <textarea name="manualPaymentInfo" rows="3"><%= settings.manualPaymentInfo %></textarea>

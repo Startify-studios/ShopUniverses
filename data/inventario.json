@@ -1,404 +1,459 @@
-{ 
-    "config": 
-    { "spin": { 
-        "precio_base": 25000, 
-        "productos_por_spin": 5, 
-        "premium_precio": 8000 
-        } 
-    }, 
-    
-    "productos": [ 
-    { "id": "11-minas-bts", 
-        "nombre": "Lapíz 11 Minas de BTS", 
-        "imagen": "assets/img/img_catalogo/Bt21.webp",
-        "precio_referencia": 3000, 
-        "costo": 1320, 
-        "stock": 3, 
-        "categoria": "Lapiz y Portaminas",  
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "11-minas-carita-feliz", 
-        "nombre": "Lapíz 11 Minas Carita Felíz", 
-        "imagen": "assets/img/img_catalogo/cara.webp",
-        "precio_referencia": 3000, 
-        "costo": 1320, 
-        "stock": 4, 
-        "categoria": "Lapiz y Portaminas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 2 
-    }, 
-    { "id": "atari-sapito", 
-        "nombre": "Atari Sapito", 
-        "imagen": "assets/img/img_catalogo/atari_sapito.webp",
-        "precio_referencia": 5000, 
-        "costo": 2350, 
-        "stock": 3, 
-        "categoria": "Otros", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "blister-bts-x5pcs", 
-        "nombre": "Blister de Borradores BTS x5pcs", 
-        "imagen": "assets/img/img_catalogo/bts.webp",
-        "precio_referencia": 10000, 
-        "costo": 6860, 
-        "stock": 4, 
-        "categoria": "Borrador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 2 
-    }, 
-    { "id": "bolsa-térmica-250-ml", 
-    "nombre": "Bolsa térmica 250 ml",
-        "imagen": "assets/img/img_catalogo/bolsa_250_ml.webp", 
-    "precio_referencia": 10000, 
-    "costo": 2978, 
-    "stock": 0, 
-    "categoria": "Cuidado Personal", 
-    "flags": { 
-        "catalogo": true, 
-        "spin_estandar": false, 
-        "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "bolsa-térmica-350-ml", 
-        "nombre": "Bolsa térmica 350 ml",
-        "imagen": "assets/img/img_catalogo/bolsa_350_ml.webp", 
-        "precio_referencia": 15000, 
-        "costo": 7850, 
-        "stock": 1, 
-        "categoria": "Cuidado Personal", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "borrador-aguacate", 
-        "nombre": "Borrador Aguacate", 
-        "imagen": "assets/img/img_catalogo/aguacate.webp",
-        "precio_referencia": 2500, 
-        "costo": 978, 
-        "stock": 1, 
-        "categoria": "Borrador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "capybara-post-it", 
-        "nombre": "Capybara Post-it", 
-        "imagen": "assets/img/img_catalogo/capibara.webp",
-        "precio_referencia": 4000, 
-        "costo": 2400, 
-        "stock": 2, 
-        "categoria": "Post-its", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "carpeta-pandas", 
-        "nombre": "Carpeta Pandas - Tamaño Carta", 
-        "imagen": "assets/img/img_catalogo/carpeta_pandas.webp",
-        "precio_referencia": 3000, 
-        "costo": 1500, 
-        "stock": 14, 
-        "categoria": "Carpetas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 3 
-    }, 
-    { "id": "carpeta-van-gogh", 
-        "nombre": "Carpeta Van Gogh - Tamaño Carta", 
-        "imagen": "assets/img/img_catalogo/carpeta_van_gogh.webp",
-        "precio_referencia": 5000, 
-        "costo": 2581, 
-        "stock": 4, 
-        "categoria": "Carpetas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 2 
-    }, 
-    { "id": "degrade", 
-        "nombre": "Resaltador Degrade", 
-        "imagen": "assets/img/img_catalogo/degrade.webp",
-        "precio_referencia": 15000, 
-        "costo": 9659, 
-        "stock": 0, 
-        "categoria": "Marcador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "dinosaurio", 
-        "nombre": "Sacapuntas Dinosaurio", 
-        "imagen": "assets/img/img_catalogo/dino.webp",
-        "precio_referencia": 5000, 
-        "costo": 1820, 
-        "stock": 0, 
-        "categoria": "Sacapuntas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-            "peso_spin": 1 
-    }, 
-    { "id": "hello-kitty--borrador", 
-        "nombre": "Hello Kitty - Sacapuntas y Borrador en 1",
-        "imagen": "assets/img/img_catalogo/kitty.webp", 
-        "precio_referencia": 6000, 
-        "costo": 3860, 
-        "stock": 4, 
-        "categoria": "Sacapuntas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "lapiceros-flores", 
-        "nombre": "Lapiceros Flores (Tinta Gel Negra)", 
-        "imagen": "assets/img/img_catalogo/lapiceros_flores.webp",
-        "precio_referencia": 3000, 
-        "costo": 1531, 
-        "stock": 88, 
-        "categoria": "Lapiceros", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 9 
-    }, 
-    { "id": "lapiceros-stitch", 
-        "nombre": "Lapiceros Stitch (Tinta Gel Negra)", 
-        "imagen": "assets/img/img_catalogo/stitch.webp",
-        "precio_referencia": 2500, 
-        "costo": 243, 
-        "stock": 1, 
-        "categoria": "Lapiceros", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "lonchera-térmica", 
-        "nombre": "Lonchera Térmica", 
-        "imagen": "assets/img/img_catalogo/lonchera_termica.webp",
-        "precio_referencia": 15000, 
-        "costo": 10872, 
-        "stock": 2, 
-        "categoria": "Otros", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "mina-infinita-kuromi", 
-        "nombre": "Lapíz Mina Infinita kuromi", 
-        "imagen": "assets/img/img_catalogo/IKuromi.webp",
-        "precio_referencia": 5000, 
-        "costo": 2860, 
-        "stock": 1, 
-        "categoria": "Lapiz y Portaminas", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "patica-x-6pcs", 
-        "nombre": "Resaltador Patica x 6pcs",
-        "imagen": "assets/img/img_catalogo/Pata2.webp",
-        "precio_referencia": 15000, 
-        "costo": 4864, 
-        "stock": 7, 
-        "categoria": "Resaltador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 3
-    }, 
-    { "id": "retractil--repuesto", 
-        "nombre": "Borrador Retráctil + Repuesto", 
-        "imagen": "assets/img/img_catalogo/retractil_repuesto.webp",
-        "precio_referencia": 7000, 
-        "costo": 2978, 
-        "stock": 24, 
-        "categoria": "Borrador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 4 
-    }, 
-    { "id": "rodillo-x6-pcs", 
-        "nombre": "Resaltador decorativo de Rodillo x6 pcs", 
-        "imagen": "assets/img/img_catalogo/Rodillo.webp",
-        "precio_referencia": 12000, 
-        "costo": 4864, 
-        "stock": 2, 
-        "categoria": "Resaltador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "separador-magnético-animalitos", 
-        "nombre": "Separador Magnético Animalitos 6 pcs", 
-        "imagen": "assets/img/img_catalogo/separador_animalitos.webp",
-        "precio_referencia": 5000, 
-        "costo": 2081, 
-        "stock": 1, 
-        "categoria": "Separadores", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "separador-magnético-constelaciones", 
-        "nombre": "Separador Magnético Constelaciones 6 pcs", 
-        "imagen": "assets/img/img_catalogo/separador_constelaciones.webp",
-        "precio_referencia": 5000, 
-        "costo": 2081, 
-        "stock": 1, 
-        "categoria": "Separadores", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "separador-magnético-patica", 
-        "nombre": "Separador Magnético Patica 6 pcs",
-        "imagen": "assets/img/img_catalogo/separador_patica.webp", 
-        "precio_referencia": 5000, 
-        "costo": 2081, 
-        "stock": 2, 
-        "categoria": "Separadores", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "set-x12-pcs", 
-        "nombre": "Marcadores base Agua x 12pcs",
-        "imagen": "assets/img/img_catalogo/set_12x_pcs.webp",
-        "precio_referencia": 20000, 
-        "costo": 10304, 
-        "stock": 1, 
-        "categoria": "Marcador", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": false, 
-            "spin_premium": true 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "sticker-cristal", 
-        "nombre": "Sticker Cristal", 
-        "imagen": "assets/img/img_catalogo/sticker_cristal.webp",
-        "precio_referencia": 5000, 
-        "costo": 3581, 
-        "stock": 1, 
-        "categoria": "Stickers", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "sticker-tornasol-snoopy", 
-        "nombre": "Sticker Tornasol Snoopy", 
-        "imagen": "assets/img/img_catalogo/sticker_snoopy.webp",
-        "precio_referencia": 4000, 
-        "costo": 2581, 
-        "stock": 2, 
-        "categoria": "Stickers", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "tijeras-aguacate", 
-        "nombre": "Tijeras Aguacate", 
-        "imagen": "assets/img/img_catalogo/tijera_aguacate.webp",
-        "precio_referencia": 6000, 
-        "costo": 4081, 
-        "stock": 3, 
-        "categoria": "Tijeras", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    }, 
-    { "id": "tijeras-mario", 
-        "nombre": "Tijeras Mario", 
-        "imagen": "assets/img/img_catalogo/tijera_mario.webp",
-        "precio_referencia": 6000, 
-        "costo": 4081, 
-        "stock": 1, 
-        "categoria": "Tijeras", 
-        "flags": { 
-            "catalogo": true, 
-            "spin_estandar": true, 
-            "spin_premium": false 
-        }, 
-        "peso_spin": 1 
-    } 
-    ]
+{
+  "config": {
+    "spin": {
+      "precio_base": 25000,
+      "productos_por_spin": 5,
+      "premium_precio": 8000
+    }
+  },
+  "productos": [
+    {
+      "id": "11-minas-bts",
+      "nombre": "Lapíz 11 Minas de BTS",
+      "imagen": "assets/img/img_catalogo/Bt21.webp",
+      "precio_referencia": 3000,
+      "costo": 1320,
+      "stock": 3,
+      "categoria": "Lapiz y Portaminas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Lápiz intercambiable de 11 minas con topper 3D de personajes BT21 y cuerpo decorado de BTS. ¡Siempre listo para escribir sin necesidad de sacar punta!"
+    },
+    {
+      "id": "11-minas-carita-feliz",
+      "nombre": "Lapíz 11 Minas Carita Felíz",
+      "imagen": "assets/img/img_catalogo/cara.webp",
+      "precio_referencia": 3000,
+      "costo": 1320,
+      "stock": 4,
+      "categoria": "Lapiz y Portaminas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 2,
+      "descripcion": "Lápiz divertido de 11 minas con topper de emojis y caritas felices en color amarillo vibrante. Práctico, ligero y perfecto para darle buena energía a tus apuntes."
+    },
+    {
+      "id": "atari-sapito",
+      "nombre": "Atari Sapito",
+      "imagen": "assets/img/img_catalogo/atari_sapito.webp",
+      "precio_referencia": 5000,
+      "costo": 2350,
+      "stock": 3,
+      "categoria": "Otros",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Clásico minijuego retro de agua con aros y diseño adorable de animalitos en colores llamativos. Ideal para desconectarse un rato, regalar o llevar a todas partes."
+    },
+    {
+      "id": "blister-bts-x5pcs",
+      "nombre": "Blister de Borradores BTS x5pcs",
+      "imagen": "assets/img/img_catalogo/bts.webp",
+      "precio_referencia": 10000,
+      "costo": 6860,
+      "stock": 4,
+      "categoria": "Borrador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 2,
+      "descripcion": "Blíster coleccionable con borradores en figura 3D inspirados en los personajes BT21. Borran suave y además se ven increíbles decorando tu escritorio o cartuchera."
+    },
+    {
+      "id": "bolsa-térmica-250-ml",
+      "nombre": "Bolsa térmica 250 ml",
+      "imagen": "assets/img/img_catalogo/bolsa_250_ml.webp",
+      "precio_referencia": 10000,
+      "costo": 2978,
+      "stock": 0,
+      "categoria": "Cuidado Personal",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Bolsa térmica con funda suave tipo peluche y tiernos diseños kawaii. Compañera ideal para aliviar cólicos, calentar las manos o consentirte en días fríos."
+    },
+    {
+      "id": "bolsa-térmica-350-ml",
+      "nombre": "Bolsa térmica 350 ml",
+      "imagen": "assets/img/img_catalogo/bolsa_350_ml.webp",
+      "precio_referencia": 15000,
+      "costo": 7850,
+      "stock": 1,
+      "categoria": "Cuidado Personal",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Bolsa térmica con forro afelpado supersuave y estampados encantadores de estilo kawaii. Perfecta para brindar calor reconfortante con un toque súper tierno."
+    },
+    {
+      "id": "borrador-aguacate",
+      "nombre": "Borrador Aguacate",
+      "imagen": "assets/img/img_catalogo/aguacate.webp",
+      "precio_referencia": 2500,
+      "costo": 978,
+      "stock": 1,
+      "categoria": "Borrador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Borrador translúcido en tono verde con tierno diseño de aguacate y osito en el centro. Limpio, suave con el papel y un detalle adorable para tu cartuchera."
+    },
+    {
+      "id": "capybara-post-it",
+      "nombre": "Capybara Post-it",
+      "imagen": "assets/img/img_catalogo/capibara.webp",
+      "precio_referencia": 4000,
+      "costo": 2400,
+      "stock": 2,
+      "categoria": "Post-its",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Notas adhesivas troqueladas con la silueta del tierno capibara en distintas poses. Dale personalidad a tus recordatorios, cuadernos y libros favoritos."
+    },
+    {
+      "id": "carpeta-pandas",
+      "nombre": "Carpeta Pandas - Tamaño Carta",
+      "imagen": "assets/img/img_catalogo/carpeta_pandas.webp",
+      "precio_referencia": 3000,
+      "costo": 1500,
+      "stock": 14,
+      "categoria": "Carpetas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 3,
+      "descripcion": "Carpeta tipo sobre tamaño carta en tonos pastel translúcidos con cierre de botón y estampado de pandas. Mantiene tus guías, trabajos y hojas impecables."
+    },
+    {
+      "id": "carpeta-van-gogh",
+      "nombre": "Carpeta Van Gogh - Tamaño Carta",
+      "imagen": "assets/img/img_catalogo/carpeta_van_gogh.webp",
+      "precio_referencia": 5000,
+      "costo": 2581,
+      "stock": 4,
+      "categoria": "Carpetas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 2,
+      "descripcion": "Carpeta tamaño carta con cierre superior y reproducciones artísticas de las obras icónicas de Van Gogh. Protege tus documentos con arte y mucho estilo."
+    },
+    {
+      "id": "degrade",
+      "nombre": "Resaltador Degrade",
+      "imagen": "assets/img/img_catalogo/degrade.webp",
+      "precio_referencia": 15000,
+      "costo": 9659,
+      "stock": 0,
+      "categoria": "Marcador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Set de 4 resaltadores en tonos pastel suaves con efecto degradado que cuidan la vista. Ideales para subrayar, organizar apuntes estéticos y hacer lettering."
+    },
+    {
+      "id": "dinosaurio",
+      "nombre": "Sacapuntas Dinosaurio",
+      "imagen": "assets/img/img_catalogo/dino.webp",
+      "precio_referencia": 5000,
+      "costo": 1820,
+      "stock": 0,
+      "categoria": "Sacapuntas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Sacapuntas en forma de dinosaurio kawaii en colores pastel con depósito integrado para las virutas. Un accesorio tierno y funcional que no puede faltar en tu mesa."
+    },
+    {
+      "id": "hello-kitty--borrador",
+      "nombre": "Hello Kitty - Sacapuntas y Borrador en 1",
+      "imagen": "assets/img/img_catalogo/kitty.webp",
+      "precio_referencia": 6000,
+      "costo": 3860,
+      "stock": 4,
+      "categoria": "Sacapuntas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Adorable figura de Hello Kitty con su clásico moño rosado que combina borrador y sacapuntas en una sola pieza. Viene en cajita lista para regalar o coleccionar."
+    },
+    {
+      "id": "lapiceros-flores",
+      "nombre": "Lapiceros Flores (Tinta Gel Negra)",
+      "imagen": "assets/img/img_catalogo/lapiceros_flores.webp",
+      "precio_referencia": 3000,
+      "costo": 1531,
+      "stock": 88,
+      "categoria": "Lapiceros",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 9,
+      "descripcion": "Lapiceros retráctiles de tinta gel negra con delicados estampados florales en tonos pastel. Escritura fluida y cómoda para clases, oficina o journaling."
+    },
+    {
+      "id": "lapiceros-stitch",
+      "nombre": "Lapiceros Stitch (Tinta Gel Negra)",
+      "imagen": "assets/img/img_catalogo/stitch.webp",
+      "precio_referencia": 2500,
+      "costo": 243,
+      "stock": 1,
+      "categoria": "Lapiceros",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Lapiceros retráctiles de tinta gel negra decorados con ilustraciones llenas de color de Stitch. Escritura suave y diseño irresistible para fans del personaje."
+    },
+    {
+      "id": "lonchera-térmica",
+      "nombre": "Lonchera Térmica",
+      "imagen": "assets/img/img_catalogo/lonchera_termica.webp",
+      "precio_referencia": 15000,
+      "costo": 10872,
+      "stock": 2,
+      "categoria": "Otros",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Lonchera térmica con cierre de cremallera, asas cómodas y un simpático diseño de dinosaurio. Práctica para llevar tus snacks y almuerzos con todo el estilo."
+    },
+    {
+      "id": "mina-infinita-kuromi",
+      "nombre": "Lapíz Mina Infinita kuromi",
+      "imagen": "assets/img/img_catalogo/IKuromi.webp",
+      "precio_referencia": 5000,
+      "costo": 2860,
+      "stock": 1,
+      "categoria": "Lapiz y Portaminas",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Lápiz de mina infinita en tonos pastel coronado con figura 3D de Kuromi. Escribe sin necesidad de sacar punta y destaca en cualquier cartuchera."
+    },
+    {
+      "id": "patica-x-6pcs",
+      "nombre": "Resaltador Patica x 6pcs",
+      "imagen": "assets/img/img_catalogo/Pata2.webp",
+      "precio_referencia": 15000,
+      "costo": 4864,
+      "stock": 7,
+      "categoria": "Resaltador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 3,
+      "descripcion": "Estuche de 6 resaltadores en tonos pastel con tapita en forma de patica de gato. Colores suaves y diseño kawaii para que tus apuntes se vean hermosos."
+    },
+    {
+      "id": "retractil--repuesto",
+      "nombre": "Borrador Retráctil + Repuesto",
+      "imagen": "assets/img/img_catalogo/retractil_repuesto.webp",
+      "precio_referencia": 7000,
+      "costo": 2978,
+      "stock": 24,
+      "categoria": "Borrador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 4,
+      "descripcion": "Borrador retráctil con mecanismo deslizable y diseños kawaii en relieve, acompañado de repuesto para que te dure mucho más. Práctico, limpio y fácil de usar."
+    },
+    {
+      "id": "rodillo-x6-pcs",
+      "nombre": "Resaltador decorativo de Rodillo x6 pcs",
+      "imagen": "assets/img/img_catalogo/Rodillo.webp",
+      "precio_referencia": 12000,
+      "costo": 4864,
+      "stock": 2,
+      "categoria": "Resaltador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Set de 6 resaltadores decorativos con punta de rodillo que trazan líneas con ondas, corazones, flores y patrones divertidos. Perfectos para decorar agendas y cuadernos."
+    },
+    {
+      "id": "separador-magnético-animalitos",
+      "nombre": "Separador Magnético Animalitos 6 pcs",
+      "imagen": "assets/img/img_catalogo/separador_animalitos.webp",
+      "precio_referencia": 5000,
+      "costo": 2081,
+      "stock": 1,
+      "categoria": "Separadores",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Set de 6 separadores magnéticos con tiernas ilustraciones de animalitos. Se sujetan firmemente a la hoja sin doblarla ni maltratar tus libros."
+    },
+    {
+      "id": "separador-magnético-constelaciones",
+      "nombre": "Separador Magnético Constelaciones 6 pcs",
+      "imagen": "assets/img/img_catalogo/separador_constelaciones.webp",
+      "precio_referencia": 5000,
+      "costo": 2081,
+      "stock": 1,
+      "categoria": "Separadores",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Set de 6 separadores magnéticos con diseños de galaxias, nebulosas y cielo estrellado. Marca tu lectura favorita con un toque cósmico."
+    },
+    {
+      "id": "separador-magnético-patica",
+      "nombre": "Separador Magnético Patica 6 pcs",
+      "imagen": "assets/img/img_catalogo/separador_patica.webp",
+      "precio_referencia": 5000,
+      "costo": 2081,
+      "stock": 2,
+      "categoria": "Separadores",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Set de 6 separadores magnéticos con adorables diseños de paticas de gato. Ligeros, prácticos y perfectos para amantes de los michis y la lectura."
+    },
+    {
+      "id": "set-x12-pcs",
+      "nombre": "Marcadores base Agua x 12pcs",
+      "imagen": "assets/img/img_catalogo/set_12x_pcs.webp",
+      "precio_referencia": 20000,
+      "costo": 10304,
+      "stock": 1,
+      "categoria": "Marcador",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": false,
+        "spin_premium": true
+      },
+      "peso_spin": 1,
+      "descripcion": "Estuche rígido con 12 marcadores base agua de doble punta. Versátiles para colorear, subrayar, ilustrar y llevar en orden a todas partes."
+    },
+    {
+      "id": "sticker-cristal",
+      "nombre": "Sticker Cristal",
+      "imagen": "assets/img/img_catalogo/sticker_cristal.webp",
+      "precio_referencia": 5000,
+      "costo": 3581,
+      "stock": 1,
+      "categoria": "Stickers",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Planilla de stickers 3D con acabado tipo cristal brillante y figuras kawaii en relieve. Ideales para personalizar celulares, cuadernos, laptops y regalos."
+    },
+    {
+      "id": "sticker-tornasol-snoopy",
+      "nombre": "Sticker Tornasol Snoopy",
+      "imagen": "assets/img/img_catalogo/sticker_snoopy.webp",
+      "precio_referencia": 4000,
+      "costo": 2581,
+      "stock": 2,
+      "categoria": "Stickers",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Planilla de stickers con efecto tornasol holográfico protagonizados por Snoopy. Brillan con la luz y le dan vida a tus libretas, agendas y accesorios."
+    },
+    {
+      "id": "tijeras-aguacate",
+      "nombre": "Tijeras Aguacate",
+      "imagen": "assets/img/img_catalogo/tijera_aguacate.webp",
+      "precio_referencia": 6000,
+      "costo": 4081,
+      "stock": 3,
+      "categoria": "Tijeras",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Tijeras escolares con capuchón protector y tierno detalle 3D de aguacate en el mango. Seguras, cómodas y perfectas para llevar en la cartuchera."
+    },
+    {
+      "id": "tijeras-mario",
+      "nombre": "Tijeras Mario",
+      "imagen": "assets/img/img_catalogo/tijera_mario.webp",
+      "precio_referencia": 6000,
+      "costo": 4081,
+      "stock": 1,
+      "categoria": "Tijeras",
+      "flags": {
+        "catalogo": true,
+        "spin_estandar": true,
+        "spin_premium": false
+      },
+      "peso_spin": 1,
+      "descripcion": "Tijeras escolares con funda protectora, hojas de acero inoxidable y figura 3D de Mario en el mango. Divertidas, prácticas y listas para tus manualidades."
+    }
+  ]
 }
