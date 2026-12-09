@@ -8,6 +8,12 @@
   <div class="alert-err"><%= error %></div>
 <% } %>
 
+<%
+  const galleryImages = Array.isArray(product.imagenes) && product.imagenes.length
+    ? product.imagenes
+    : (product.imagen ? [product.imagen] : []);
+%>
+
 <div class="card">
   <form
     method="post"
@@ -16,6 +22,7 @@
     class="grid cols-2"
   >
     <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="existingImagesManaged" value="1">
 
     <label>
       Nombre del producto
@@ -43,7 +50,12 @@
 
     <label>
       Stock en inventario (unidades)
-      <input type="number" name="stock" min="0" max="10000" required value="<%= stockActual %>">
+      <% if (product.isCombo) { %>
+        <input type="number" value="<%= stockActual %>" disabled>
+        <small class="muted">Stock calculado automáticamente según los productos del combo.</small>
+      <% } else { %>
+        <input type="number" name="stock" min="0" max="10000" required value="<%= stockActual %>">
+      <% } %>
     </label>
 
     <label>
@@ -56,25 +68,51 @@
       <input type="number" name="costo" min="0" step="100" value="<%= product.costo ?? 0 %>">
     </label>
 
-    <div>
-      <label>
-        Subir imagen del producto (PNG, JPG o WebP, máx. 5 MB)
-        <input type="file" name="foto" accept="image/png,image/jpeg,image/webp">
-      </label>
-      <small class="muted">Se optimiza automáticamente a WebP y se guarda en Firestore sin necesidad de repositorio externo.</small>
-    </div>
+    <label style="grid-column: 1 / -1;">
+      Descripción corta para venta (se muestra al ampliar el producto en catálogo e inicio)
+      <textarea name="descripcion" rows="3" maxlength="600" placeholder="Describe los detalles y beneficios del producto para incentivar la compra..."><%= product.descripcion || '' %></textarea>
+    </label>
 
-    <div>
-      <label>
-        Ruta o URL actual de imagen
-        <input type="text" name="imagen" value="<%= product.imagen || '' %>" placeholder="/assets/img/perfil/2.webp">
-      </label>
-      <% if (product.imagen) { %>
-        <div class="row" style="margin-top:8px;">
-          <img class="thumb" src="<%= product.imagen %>" alt="Vista previa">
-          <small class="muted"><%= product.imagen %></small>
+    <!-- GALERÍA DE HASTA 6 FOTOS -->
+    <div style="grid-column: 1 / -1; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 16px; padding: 16px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong style="font-size:0.95rem;">Galería de fotos del producto (máximo 6)</strong>
+        <small id="product-fotos-count" class="muted"></small>
+      </div>
+
+      <div id="product-photo-gallery" class="photo-gallery-grid">
+        <% galleryImages.forEach(function (imgUrl, idx) { %>
+        <div class="photo-tile">
+          <img src="<%= imgUrl.startsWith('/') || imgUrl.startsWith('http') ? imgUrl : '/' + imgUrl %>" alt="Foto <%= idx + 1 %>">
+          <input type="hidden" name="existingImages" value="<%= imgUrl %>">
+          <div class="tile-actions">
+            <label class="check-row" style="font-size:0.76rem;">
+              <input type="radio" name="coverImage" value="<%= imgUrl %>" <%= idx === 0 ? 'checked' : '' %>>
+              <span>Portada</span>
+            </label>
+            <button type="button" class="sm danger btn-remove-photo" style="min-height:26px; padding:0 8px;" title="Quitar foto">✕</button>
+          </div>
         </div>
-      <% } %>
+        <% }); %>
+      </div>
+
+      <div class="grid cols-2" style="margin-top:14px;">
+        <div>
+          <label>
+            Subir nuevas fotos (PNG, JPG o WebP, máx. 5 MB c/u)
+            <input id="product-fotos-input" type="file" name="fotos" accept="image/png,image/jpeg,image/webp" multiple>
+          </label>
+          <small class="muted">Puedes seleccionar varias fotos a la vez. Se optimizan a WebP en Firestore.</small>
+          <div id="product-fotos-preview" class="row" style="margin-top:8px;"></div>
+        </div>
+
+        <div>
+          <label>
+            Agregar URLs de fotos adicionales (opcional, una por línea)
+            <textarea name="extraImageUrls" rows="2" placeholder="/assets/img/img_catalogo/..."></textarea>
+          </label>
+        </div>
+      </div>
     </div>
 
     <label>
@@ -87,6 +125,7 @@
         <input type="checkbox" name="catalogo" value="on" <%= product.flags?.catalogo ? 'checked' : '' %>>
         Visible en el Catálogo
       </label>
+      <% if (!product.isCombo) { %>
       <label class="check-row">
         <input type="checkbox" name="spin_estandar" value="on" <%= product.flags?.spin_estandar ? 'checked' : '' %>>
         Disponible en Ruleta Estándar
@@ -95,6 +134,7 @@
         <input type="checkbox" name="spin_premium" value="on" <%= product.flags?.spin_premium ? 'checked' : '' %>>
         Disponible en Ruleta Premium
       </label>
+      <% } %>
       <label class="check-row">
         <input type="checkbox" name="activo" value="on" <%= product.activo === false ? '' : 'checked' %>>
         Producto activo y disponible al público
@@ -107,4 +147,5 @@
     </div>
   </form>
 </div>
+<script src="/assets/js/admin-product-form.js" defer></script>
 <%- include('foot') %>

@@ -2,8 +2,15 @@
 // ROUTES/API.JS — API pública de catálogo y stock
 // ========================================================
 import { Router } from 'express';
-import { getCatalog, toPublicProduct } from '../lib/catalog.js';
-import { getStockMap, reserveStock, releaseReservation, extendReservations, sweepExpiredIfDue } from '../lib/inventory.js';
+import { getCatalog, toPublicProduct, computeProductStock } from '../lib/catalog.js';
+import {
+  getStockMap,
+  withComboStocks,
+  reserveStock,
+  releaseReservation,
+  extendReservations,
+  sweepExpiredIfDue,
+} from '../lib/inventory.js';
 import { rollSpinSession, acceptSpinSession } from '../lib/spin.js';
 import { getStoreSettings, validateCoupon } from '../lib/promotions.js';
 import { createOrder, handleWompiWebhook, createPqrsClaim } from '../lib/orders.js';
@@ -47,23 +54,34 @@ router.get(
   '/catalog',
   asyncHandler(async (req, res) => {
     await sweepExpiredIfDue();
-    const { config: cfg, productos } = await getCatalog({ includeInactive: false });
-    const [stock, settings] = await Promise.all([getStockMap(), getStoreSettings()]);
+    const { config: cfg, productos, byId } = await getCatalog({ includeInactive: false });
+    const [rawStock, settings] = await Promise.all([getStockMap(), getStoreSettings()]);
+    const newArrivalsDays = Number(settings.newArrivalsDays) || 7;
     res.json({
       config: { spin: cfg.spin },
       flashSale: settings.flashSale,
+      newArrivalsDays,
       shipping: { flat: settings.shippingFlat, freeMin: settings.freeShippingMin },
-      productos: productos.map((p) => toPublicProduct(p, stock[p.id], settings.flashSale)),
+      productos: productos.map((p) =>
+        toPublicProduct(p, computeProductStock(p, rawStock), settings.flashSale, {
+          byId,
+          newArrivalsDays,
+        }),
+      ),
     });
   }),
 );
 
-/** GET /api/stock — solo el mapa de stock { id: cantidad } (para refrescos ligeros). */
+/** GET /api/stock — solo el mapa de stock { id: cantidad } (incluye stock efectivo de combos). */
 router.get(
   '/stock',
   asyncHandler(async (req, res) => {
     await sweepExpiredIfDue();
-    res.json({ stock: await getStockMap() });
+    const [rawStock, { productos }] = await Promise.all([
+      getStockMap(),
+      getCatalog({ includeInactive: false }),
+    ]);
+    res.json({ stock: withComboStocks(rawStock, productos) });
   }),
 );
 
@@ -121,11 +139,24 @@ router.post(
   }),
 );
 
-/** POST /api/coupons/validate — body: { code, subtotal } */
+/** POST /api/coupons/validate — body: { code, subtotal, items? } */
 router.post(
   '/coupons/validate',
   asyncHandler(async (req, res) => {
-    const result = await validateCoupon(req.body?.code, req.body?.subtotal);
+    let enrichedItems = null;
+    if (Array.isArray(req.body?.items) && req.body.items.length > 0) {
+      const { byId } = await getCatalog({ includeInactive: true });
+      enrichedItems = req.body.items.map((it) => {
+        const id = String(it?.id || '').trim();
+        const prod = byId.get(id);
+        return {
+          id,
+          categoria: prod?.categoria || String(it?.categoria || '').trim(),
+          lineTotal: Math.max(0, Number(it?.lineTotal) || 0),
+        };
+      });
+    }
+    const result = await validateCoupon(req.body?.code, req.body?.subtotal, enrichedItems);
     res.json(result);
   }),
 );

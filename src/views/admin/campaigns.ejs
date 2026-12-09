@@ -1,6 +1,6 @@
 <%- include('head') %>
 <div class="page-head">
-  <h1>Campañas, Evento Flash & Cupones</h1>
+  <h1>Campañas, Combos & Cupones</h1>
   <% if (!admin.isOwner) { %>
     <span class="badge">Solo lectura</span>
   <% } %>
@@ -9,28 +9,71 @@
 <% if (locals.ok) { %>
   <div class="alert-ok"><%= ok %></div>
 <% } %>
+<% if (locals.err) { %>
+  <div class="alert-err"><%= err %></div>
+<% } %>
+
+<%
+  const flashScope = settings.flashSale?.scope === 'selected' ? 'selected' : 'all';
+  const flashProdSet = new Set(settings.flashSale?.productIds || []);
+  const flashCatSet = new Set(settings.flashSale?.categories || []);
+%>
 
 <% if (admin.isOwner) { %>
 <div class="grid cols-2">
+  <!-- EVENTO FLASH -->
   <div class="card">
-    <h2>Evento Flash Global (Toda la tienda)</h2>
-    <p class="muted" style="font-size:0.88rem; margin-top:0;">
-      Al activarlo se muestra el banner promocional y se descuenta automáticamente en el catálogo y carrito.
+    <h2>Evento Flash (Global o Selectivo)</h2>
+    <p class="muted" style="font-size:0.86rem; margin-top:0;">
+      Al activarlo se muestra el banner promocional con enlace directo a las ofertas. En modo "Toda la tienda", los combos quedan protegidos contra doble descuento (salvo que los elijas en modo selectivo).
     </p>
     <form method="post" action="/admin/campanas/flash" style="display:flex; flex-direction:column; gap:12px;">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
-      <label style="flex-direction:row; align-items:center; gap:8px;">
-        <input type="checkbox" name="active" style="width:auto;" <%= settings.flashSale?.active ? 'checked' : '' %>>
-        <span>Activar Evento Flash en toda la tienda</span>
+      <label class="check-row">
+        <input type="checkbox" name="active" <%= settings.flashSale?.active ? 'checked' : '' %>>
+        <span>Activar Evento Flash</span>
       </label>
       <label>
         <span>Título del evento</span>
         <input name="title" value="<%= settings.flashSale?.title || '' %>" placeholder="Ej. Cyber ShopUniverses">
       </label>
-      <label>
-        <span>Porcentaje de descuento (%)</span>
-        <input type="number" name="percent" min="0" max="90" value="<%= settings.flashSale?.percent || 0 %>">
-      </label>
+      <div class="grid cols-2">
+        <label>
+          <span>Porcentaje de descuento (%)</span>
+          <input type="number" name="percent" min="0" max="90" value="<%= settings.flashSale?.percent || 0 %>">
+        </label>
+        <label>
+          <span>Alcance del descuento</span>
+          <select id="flash-scope" name="scope">
+            <option value="all" <%= flashScope === 'all' ? 'selected' : '' %>>Toda la tienda (excepto combos)</option>
+            <option value="selected" <%= flashScope === 'selected' ? 'selected' : '' %>>Productos / categorías seleccionados</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="flash-selector-box" class="picker-box" style="display:<%= flashScope === 'selected' ? 'block' : 'none' %>;">
+        <strong style="font-size:0.84rem;">Categorías en oferta</strong>
+        <div class="picker-chips">
+          <% categories.forEach(function (cat) { %>
+            <label class="picker-chip">
+              <input type="checkbox" name="categories" value="<%= cat %>" <%= flashCatSet.has(cat) ? 'checked' : '' %>>
+              <span><%= cat %></span>
+            </label>
+          <% }); %>
+        </div>
+
+        <strong style="font-size:0.84rem; margin-top:6px;">Productos específicos (incluye combos si deseas)</strong>
+        <input type="search" id="flash-product-search" placeholder="Filtrar producto por nombre..." style="min-height:36px; padding:6px 12px; font-size:0.85rem;">
+        <div id="flash-product-list" class="picker-scroll">
+          <% allSelectableProducts.forEach(function (p) { %>
+            <label class="check-row" data-search="<%= p.nombre %> <%= p.categoria %>" style="font-size:0.85rem;">
+              <input type="checkbox" name="productIds" value="<%= p.id %>" <%= flashProdSet.has(p.id) ? 'checked' : '' %>>
+              <span><%= p.nombre %> <small class="muted">(<%= p.categoria %><%= p.isCombo ? ' · Combo' : '' %>)</small></span>
+            </label>
+          <% }); %>
+        </div>
+      </div>
+
       <button type="submit">Guardar Evento Flash</button>
     </form>
     <% if (settings.flashSale?.active || settings.flashSale?.title || Number(settings.flashSale?.percent) > 0) { %>
@@ -41,10 +84,11 @@
     <% } %>
   </div>
 
+  <!-- CUPONES -->
   <div class="card">
     <h2>Crear Cupón Promocional</h2>
-    <p class="muted" style="font-size:0.88rem; margin-top:0;">
-      Define códigos promocionales con un límite exacto de redenciones (ej. para los primeros 15 clientes).
+    <p class="muted" style="font-size:0.86rem; margin-top:0;">
+      Define códigos promocionales globales o restringidos a productos y categorías específicas.
     </p>
     <form method="post" action="/admin/campanas/cupones" style="display:flex; flex-direction:column; gap:12px;">
       <input type="hidden" name="_csrf" value="<%= csrf %>">
@@ -75,21 +119,232 @@
           <input type="number" name="minSubtotal" min="0" value="0">
         </label>
       </div>
+      <label>
+        <span>Aplicable a</span>
+        <select id="coupon-scope" name="scope">
+          <option value="all">Toda la tienda</option>
+          <option value="selected">Solo productos / categorías seleccionados</option>
+        </select>
+      </label>
+
+      <div id="coupon-selector-box" class="picker-box" style="display:none;">
+        <strong style="font-size:0.84rem;">Categorías elegibles</strong>
+        <div class="picker-chips">
+          <% categories.forEach(function (cat) { %>
+            <label class="picker-chip">
+              <input type="checkbox" name="categories" value="<%= cat %>">
+              <span><%= cat %></span>
+            </label>
+          <% }); %>
+        </div>
+
+        <strong style="font-size:0.84rem; margin-top:6px;">Productos elegibles</strong>
+        <input type="search" id="coupon-product-search" placeholder="Filtrar producto por nombre..." style="min-height:36px; padding:6px 12px; font-size:0.85rem;">
+        <div id="coupon-product-list" class="picker-scroll">
+          <% allSelectableProducts.forEach(function (p) { %>
+            <label class="check-row" data-search="<%= p.nombre %> <%= p.categoria %>" style="font-size:0.85rem;">
+              <input type="checkbox" name="productIds" value="<%= p.id %>">
+              <span><%= p.nombre %> <small class="muted">(<%= p.categoria %>)</small></span>
+            </label>
+          <% }); %>
+        </div>
+      </div>
+
       <button type="submit">Crear / Actualizar Cupón</button>
     </form>
   </div>
 </div>
+
+<!-- COMBOS ESPECIALES -->
+<div class="card" id="combos-section">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <div>
+      <h2 style="margin:0;"><%= editingCombo ? 'Editar Combo: ' + editingCombo.nombre : 'Crear Combo Especial (Stock vinculado)' %></h2>
+      <p class="muted" style="font-size:0.86rem; margin:4px 0 0;">
+        Arma combos agrupando productos del catálogo. El stock disponible del combo se calcula en vivo y al venderse se descuentan automáticamente las unidades individuales de cada producto.
+      </p>
+    </div>
+    <% if (editingCombo) { %>
+      <a class="btn sm secondary" href="/admin/campanas#combos-section">Cancelar edición</a>
+    <% } %>
+  </div>
+
+  <form method="post" action="/admin/campanas/combos" enctype="multipart/form-data" class="grid cols-2">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <% if (editingCombo) { %>
+      <input type="hidden" name="comboId" value="<%= editingCombo.id %>">
+    <% } %>
+    <input type="hidden" name="existingImagesManaged" value="1">
+
+    <label>
+      <span>Nombre del combo</span>
+      <input name="nombre" required minlength="2" value="<%= editingCombo?.nombre || '' %>" placeholder="Ej. Combo Estudio Kawaii x3">
+    </label>
+
+    <label>
+      <span>Precio especial del combo (COP)</span>
+      <input type="number" name="precio_referencia" min="0" step="100" required value="<%= editingCombo?.precio_referencia ?? 0 %>">
+    </label>
+
+    <label style="grid-column: 1 / -1;">
+      <span>Descripción corta para venta (se muestra en el modal del producto)</span>
+      <textarea name="descripcion" rows="2" maxlength="600" placeholder="Cuenta qué hace especial a este combo..."><%= editingCombo?.descripcion || '' %></textarea>
+    </label>
+
+    <div style="grid-column: 1 / -1;">
+      <strong style="font-size:0.88rem; display:block; margin-bottom:8px;">Productos incluidos en el combo</strong>
+      <div id="combo-components-list" style="display:flex; flex-direction:column; gap:8px;">
+        <% const compRows = editingCombo?.comboItems?.length ? editingCombo.comboItems : [{ productId: '', qty: 1 }, { productId: '', qty: 1 }]; %>
+        <% compRows.forEach(function (ci) { %>
+        <div class="combo-comp-row">
+          <select name="comboProductId" required>
+            <option value="">Selecciona un producto...</option>
+            <% simpleProducts.forEach(function (sp) { %>
+              <option value="<%= sp.id %>" <%= ci.productId === sp.id ? 'selected' : '' %>><%= sp.nombre %> (Stock: <%= sp.stockActual %>)</option>
+            <% }); %>
+          </select>
+          <input type="number" name="comboQty" min="1" max="20" value="<%= ci.qty || 1 %>" aria-label="Cantidad">
+          <button type="button" class="sm danger btn-remove-combo-row" title="Quitar fila">✕</button>
+        </div>
+        <% }); %>
+      </div>
+      <button type="button" id="btn-add-combo-row" class="sm secondary" style="margin-top:8px;">+ Agregar otro producto al combo</button>
+    </div>
+
+    <template id="combo-row-template">
+      <div class="combo-comp-row">
+        <select name="comboProductId" required>
+          <option value="">Selecciona un producto...</option>
+          <% simpleProducts.forEach(function (sp) { %>
+            <option value="<%= sp.id %>"><%= sp.nombre %> (Stock: <%= sp.stockActual %>)</option>
+          <% }); %>
+        </select>
+        <input type="number" name="comboQty" min="1" max="20" value="1" aria-label="Cantidad">
+        <button type="button" class="sm danger btn-remove-combo-row" title="Quitar fila">✕</button>
+      </div>
+    </template>
+
+    <div>
+      <label>
+        <span>Subir fotos del combo (hasta 6 fotos, PNG/JPG/WebP)</span>
+        <input type="file" name="fotos" accept="image/png,image/jpeg,image/webp" multiple>
+      </label>
+      <small class="muted">Puedes seleccionar varias imágenes a la vez.</small>
+    </div>
+
+    <div>
+      <label>
+        <span>O pegar URLs de imagen (una por línea, opcional)</span>
+        <textarea name="extraImageUrls" rows="2" placeholder="/assets/img/img_catalogo/..."></textarea>
+      </label>
+    </div>
+
+    <% if (editingCombo && editingCombo.imagenes && editingCombo.imagenes.length) { %>
+    <div style="grid-column: 1 / -1;">
+      <strong style="font-size:0.86rem;">Fotos actuales del combo (elige portada o quita fotos)</strong>
+      <div id="combo-photo-gallery" class="photo-gallery-grid">
+        <% editingCombo.imagenes.forEach(function (imgUrl, idx) { %>
+        <div class="photo-tile">
+          <img src="<%= imgUrl.startsWith('/') || imgUrl.startsWith('http') ? imgUrl : '/' + imgUrl %>" alt="Foto <%= idx + 1 %>">
+          <input type="hidden" name="existingImages" value="<%= imgUrl %>">
+          <div class="tile-actions">
+            <label class="check-row" style="font-size:0.76rem;">
+              <input type="radio" name="coverImage" value="<%= imgUrl %>" <%= idx === 0 ? 'checked' : '' %>>
+              <span>Portada</span>
+            </label>
+            <button type="button" class="sm danger btn-remove-photo" style="min-height:26px; padding:0 8px;">✕</button>
+          </div>
+        </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+
+    <div class="row" style="grid-column: 1 / -1; gap:18px;">
+      <label class="check-row">
+        <input type="checkbox" name="showOnHome" value="on" <%= !editingCombo || editingCombo.showOnHome ? 'checked' : '' %>>
+        <span>Mostrar como oferta especial en la página principal</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" name="activo" value="on" <%= !editingCombo || editingCombo.activo !== false ? 'checked' : '' %>>
+        <span>Combo activo y visible en catálogo</span>
+      </label>
+    </div>
+
+    <div style="grid-column: 1 / -1;">
+      <button type="submit"><%= editingCombo ? 'Guardar cambios del Combo' : 'Crear Combo Especial' %></button>
+    </div>
+  </form>
+</div>
 <% } else { %>
 <div class="card">
-  <h2>Evento Flash Global</h2>
+  <h2>Evento Flash</h2>
   <% if (settings.flashSale?.active) { %>
-    <p><strong>Activo:</strong> <%= settings.flashSale.title || 'Descuento Global' %> — <strong><%= settings.flashSale.percent %>% OFF</strong></p>
+    <p><strong>Activo:</strong> <%= settings.flashSale.title || 'Descuento' %> — <strong><%= settings.flashSale.percent %>% OFF</strong> (<%= flashScope === 'selected' ? 'Productos/categorías seleccionados' : 'Toda la tienda' %>)</p>
   <% } else { %>
     <p class="muted">No hay ningún Evento Flash activo en este momento.</p>
   <% } %>
 </div>
 <% } %>
 
+<!-- LISTADO DE COMBOS -->
+<div class="card">
+  <h2 style="margin-top:0;">Combos Creados (<%= combos.length %>)</h2>
+  <% if (!combos.length) { %>
+    <p class="muted">Todavía no has creado ningún combo especial.</p>
+  <% } else { %>
+    <table>
+      <tr>
+        <th>Combo</th>
+        <th>Incluye</th>
+        <th>Precio</th>
+        <th>Stock vivo</th>
+        <th>Inicio</th>
+        <th>Estado</th>
+        <% if (admin.isOwner) { %><th class="right">Acción</th><% } %>
+      </tr>
+      <% combos.forEach(function (c) { %>
+      <tr>
+        <td>
+          <div class="row">
+            <img class="thumb" src="<%= c.imagen.startsWith('/') || c.imagen.startsWith('http') ? c.imagen : '/' + c.imagen %>" alt="<%= c.nombre %>">
+            <div>
+              <strong><%= c.nombre %></strong><br>
+              <small class="muted"><%= (c.imagenes || []).length %> foto(s)</small>
+            </div>
+          </div>
+        </td>
+        <td>
+          <% c.componentsResolved.forEach(function (ci) { %>
+            <div style="font-size:0.84rem;"><%= ci.qty %>× <%= ci.nombre %> <small class="muted">(disp. <%= ci.stock %>)</small></div>
+          <% }); %>
+        </td>
+        <td><strong><%= fmtCOP(c.precio_referencia) %></strong></td>
+        <td><span class="badge <%= c.stockActual > 0 ? 'pagado' : 'cancelado' %>"><%= c.stockActual %> disp.</span></td>
+        <td><%= c.showOnHome ? 'Sí' : 'No' %></td>
+        <td><span class="badge <%= c.activo !== false ? 'pagado' : 'cancelado' %>"><%= c.activo !== false ? 'Activo' : 'Pausado' %></span></td>
+        <% if (admin.isOwner) { %>
+        <td class="right">
+          <div class="row" style="justify-content:flex-end;">
+            <a class="btn sm secondary" href="/admin/campanas?editarCombo=<%= encodeURIComponent(c.id) %>#combos-section">Editar</a>
+            <form method="post" action="/admin/campanas/combos/<%= encodeURIComponent(c.id) %>/toggle" style="display:inline;">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="sm secondary" type="submit"><%= c.activo !== false ? 'Pausar' : 'Activar' %></button>
+            </form>
+            <form method="post" action="/admin/campanas/combos/<%= encodeURIComponent(c.id) %>/eliminar" style="display:inline;">
+              <input type="hidden" name="_csrf" value="<%= csrf %>">
+              <button class="sm danger" type="submit">Eliminar</button>
+            </form>
+          </div>
+        </td>
+        <% } %>
+      </tr>
+      <% }); %>
+    </table>
+  <% } %>
+</div>
+
+<!-- LISTADO DE CUPONES -->
 <div class="card">
   <div class="row" style="justify-content:space-between; margin-bottom:12px;">
     <h2 style="margin:0;">Cupones Activos e Historial</h2>
@@ -107,6 +362,7 @@
       <tr>
         <th>Código</th>
         <th>Beneficio</th>
+        <th>Alcance</th>
         <th>Usos</th>
         <th>Mínimo</th>
         <th>Estado</th>
@@ -116,6 +372,13 @@
       <tr>
         <td><strong><%= c.code %></strong></td>
         <td><%= c.type === 'percent' ? c.value + '%' : fmtCOP(c.value) %></td>
+        <td>
+          <% if (c.scope === 'selected') { %>
+            <span class="badge pendiente">Selectivo (<%= (c.productIds?.length || 0) + (c.categories?.length || 0) %>)</span>
+          <% } else { %>
+            <span class="badge">Toda la tienda</span>
+          <% } %>
+        </td>
         <td><%= c.usedCount || 0 %> / <%= c.maxUses %></td>
         <td><%= fmtCOP(c.minSubtotal || 0) %></td>
         <td><span class="badge <%= c.active ? 'pagado' : 'cancelado' %>"><%= c.active ? 'Activo' : 'Inactivo' %></span></td>
@@ -138,4 +401,5 @@
     </table>
   <% } %>
 </div>
+<script src="/assets/js/admin-campaigns.js" defer></script>
 <%- include('foot') %>

@@ -10,7 +10,11 @@ import {
   listCategoriesAsync,
   ensureCatalogSeeded,
   upsertProduct,
+  deleteProduct,
   toggleProductActive,
+  computeProductStock,
+  normalizeImagesList,
+  MAX_PRODUCT_IMAGES,
 } from '../lib/catalog.js';
 import { getStockMap, setProductStock, listStockMovements } from '../lib/inventory.js';
 import { saveMediaToFirestore } from '../lib/images.js';
@@ -81,10 +85,65 @@ function parseCheckbox(val) {
   return val === 'on' || val === 'true' || val === '1' || val === true;
 }
 
+const uploadProductImages = uploadImage.fields([
+  { name: 'foto', maxCount: 1 },
+  { name: 'fotos', maxCount: MAX_PRODUCT_IMAGES },
+]);
+
+function toArray(val) {
+  if (Array.isArray(val)) return val;
+  if (val === undefined || val === null || val === '') return [];
+  return [val];
+}
+
+async function resolveUploadedImages(req, { fallbackExisting = [] } = {}) {
+  const hasExplicitExisting = req.body?.existingImagesManaged === '1';
+  const baseList = hasExplicitExisting
+    ? toArray(req.body?.existingImages)
+    : toArray(req.body?.existingImages).length
+      ? toArray(req.body?.existingImages)
+      : fallbackExisting;
+
+  const extraUrls = [
+    ...toArray(req.body?.imagen),
+    ...toArray(req.body?.extraImageUrls).flatMap((s) => String(s || '').split(/[\r\n,]+/)),
+  ]
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+
+  const files = [
+    ...(Array.isArray(req.files?.foto) ? req.files.foto : []),
+    ...(Array.isArray(req.files?.fotos) ? req.files.fotos : []),
+    ...(req.file ? [req.file] : []),
+  ].filter((f) => f && f.buffer?.length);
+
+  const uploadedUrls = [];
+  for (const file of files.slice(0, MAX_PRODUCT_IMAGES)) {
+    const uploaded = await saveMediaToFirestore(file.buffer);
+    uploadedUrls.push(uploaded.url);
+  }
+
+  // Si se subió solo `foto` (campo simple) sin galería explícita, ponerla como portada
+  let combined;
+  if (uploadedUrls.length > 0 && !hasExplicitExisting) {
+    combined = [...uploadedUrls, ...extraUrls, ...baseList];
+  } else {
+    combined = [...baseList, ...extraUrls, ...uploadedUrls];
+  }
+
+  let list = normalizeImagesList(combined);
+  const cover = String(req.body?.coverImage || '').trim();
+  if (cover && list.includes(cover)) {
+    list = [cover, ...list.filter((u) => u !== cover)];
+  }
+  return list.slice(0, MAX_PRODUCT_IMAGES);
+}
+
 const MULTIPART_POST_PATHS = [
   /^\/productos\/nuevo$/,
   /^\/productos\/importar$/,
   /^\/productos\/(?!semilla$)[^/]+$/,
+  /^\/campanas\/combos$/,
 ];
 
 const loginLimiter = rateLimit({
@@ -276,8 +335,8 @@ async function loadExternalSaleProducts() {
       id: p.id,
       nombre: p.nombre,
       categoria: p.categoria,
-      precioVenta: applyFlashSale(p.precio_referencia, settings.flashSale).precio,
-      stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+      precioVenta: applyFlashSale(p.precio_referencia, settings.flashSale, p).precio,
+      stockActual: computeProductStock(p, stockMap),
     }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
@@ -428,16 +487,64 @@ router.post(
   }),
 );
 
-// ---------------- Campañas & Cupones ----------------
+// ---------------- Campañas, Cupones & Combos ----------------
 router.get(
   '/campanas',
   asyncHandler(async (req, res) => {
-    const [settings, coupons] = await Promise.all([getStoreSettings(), listCoupons()]);
+    const [settings, coupons, { productos, byId }, rawStockMap, categories] = await Promise.all([
+      getStoreSettings(),
+      listCoupons(),
+      getCatalog({ includeInactive: true }),
+      getStockMap(),
+      listCategoriesAsync(),
+    ]);
+
+    const simpleProducts = productos
+      .filter((p) => !p.isCombo)
+      .map((p) => ({
+        ...p,
+        stockActual: computeProductStock(p, rawStockMap),
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+    const allSelectableProducts = productos
+      .map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        categoria: p.categoria,
+        isCombo: Boolean(p.isCombo),
+        activo: p.activo !== false,
+      }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+    const combos = productos
+      .filter((p) => p.isCombo)
+      .map((c) => ({
+        ...c,
+        stockActual: computeProductStock(c, rawStockMap),
+        componentsResolved: (c.comboItems || []).map((ci) => ({
+          productId: ci.productId,
+          qty: ci.qty,
+          nombre: byId.get(ci.productId)?.nombre || ci.productId,
+          stock: Number.isFinite(rawStockMap[ci.productId]) ? rawStockMap[ci.productId] : 0,
+        })),
+      }))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+    const editComboId = String(req.query.editarCombo || '').trim();
+    const editingCombo = editComboId ? combos.find((c) => c.id === editComboId) || null : null;
+
     res.render('admin/campaigns', {
-      title: 'Campañas y Cupones',
+      title: 'Campañas, Combos y Cupones',
       settings,
       coupons,
+      simpleProducts,
+      allSelectableProducts,
+      categories,
+      combos,
+      editingCombo,
       ok: String(req.query.ok || ''),
+      err: String(req.query.err || ''),
     });
   }),
 );
@@ -447,11 +554,17 @@ router.post(
   requireOwner,
   asyncHandler(async (req, res) => {
     const active = req.body?.active === 'on' || req.body?.active === 'true';
+    const scope = req.body?.scope === 'selected' ? 'selected' : 'all';
+    const productIds = scope === 'selected' ? toArray(req.body?.productIds) : [];
+    const categories = scope === 'selected' ? toArray(req.body?.categories) : [];
     await updateStoreSettings({
       flashSale: {
         active,
         percent: Number(req.body?.percent) || 0,
         title: String(req.body?.title || '').trim(),
+        scope,
+        productIds,
+        categories,
       },
     });
     res.redirect('/admin/campanas?ok=' + encodeURIComponent('Evento Flash actualizado.'));
@@ -471,15 +584,99 @@ router.post(
   '/campanas/cupones',
   requireOwner,
   asyncHandler(async (req, res) => {
+    const scope = req.body?.scope === 'selected' ? 'selected' : 'all';
     await saveCoupon({
       code: req.body?.code,
       type: req.body?.type || 'percent',
       value: req.body?.value,
       maxUses: req.body?.maxUses,
       minSubtotal: req.body?.minSubtotal || 0,
+      scope,
+      productIds: scope === 'selected' ? toArray(req.body?.productIds) : [],
+      categories: scope === 'selected' ? toArray(req.body?.categories) : [],
       active: true,
     });
     res.redirect('/admin/campanas?ok=' + encodeURIComponent('Cupón guardado.'));
+  }),
+);
+
+router.post(
+  '/campanas/combos',
+  requireOwner,
+  uploadProductImages,
+  checkCsrf,
+  asyncHandler(async (req, res) => {
+    const editId = String(req.body?.comboId || '').trim();
+    const isNew = !editId;
+    const existing = editId ? await getProductAsync(editId, { includeInactive: true }) : null;
+
+    const compIds = toArray(req.body?.comboProductId);
+    const compQtys = toArray(req.body?.comboQty);
+    const comboItems = compIds
+      .map((productId, i) => ({
+        productId: String(productId || '').trim(),
+        qty: Math.max(1, Math.floor(Number(compQtys[i]) || 1)),
+      }))
+      .filter((c) => c.productId);
+
+    try {
+      const imagenes = await resolveUploadedImages(req, {
+        fallbackExisting: existing?.imagenes || [],
+      });
+
+      const saved = await upsertProduct(
+        {
+          id: editId || String(req.body?.slug || '').trim(),
+          nombre: String(req.body?.nombre || '').trim(),
+          descripcion: String(req.body?.descripcion || '').trim(),
+          precio_referencia: req.body?.precio_referencia,
+          costo: 0,
+          categoria: 'Combos',
+          imagen: imagenes[0],
+          imagenes,
+          isCombo: true,
+          comboItems,
+          showOnHome: parseCheckbox(req.body?.showOnHome),
+          activo: parseCheckbox(req.body?.activo),
+          flags: {
+            catalogo: true,
+            spin_estandar: false,
+            spin_premium: false,
+          },
+        },
+        { isNew },
+      );
+
+      res.redirect(
+        '/admin/campanas?ok=' +
+          encodeURIComponent(`Combo "${saved.nombre}" ${isNew ? 'creado' : 'actualizado'}.`),
+      );
+    } catch (err) {
+      res.redirect(
+        '/admin/campanas?err=' +
+          encodeURIComponent(err?.message || 'No se pudo guardar el combo.') +
+          (editId ? `&editarCombo=${encodeURIComponent(editId)}` : ''),
+      );
+    }
+  }),
+);
+
+router.post(
+  '/campanas/combos/:id/toggle',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const updated = await toggleProductActive(req.params.id);
+    const label = updated.activo === false ? 'pausado' : 'activado';
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent(`Combo "${updated.nombre}" ${label}.`));
+  }),
+);
+
+router.post(
+  '/campanas/combos/:id/eliminar',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    const removed = await deleteProduct(req.params.id);
+    res.redirect('/admin/campanas?ok=' + encodeURIComponent(`Combo "${removed.nombre}" eliminado.`));
   }),
 );
 
@@ -529,7 +726,7 @@ async function buildProductsViewData(req, extra = {}) {
   const allItems = productos.map((p) => {
     const base = {
       ...p,
-      stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+      stockActual: computeProductStock(p, stockMap),
     };
     if (!isOwner) delete base.costo;
     return base;
@@ -576,10 +773,12 @@ router.get(
       product: {
         id: '',
         nombre: '',
+        descripcion: '',
         categoria: categories[0] || 'Llaveros',
         precio_referencia: 0,
         costo: 0,
         imagen: '/assets/img/perfil/2.webp',
+        imagenes: [],
         peso_spin: 10,
         activo: true,
         flags: { catalogo: true, spin_estandar: false, spin_premium: false },
@@ -594,18 +793,19 @@ router.get(
 router.post(
   '/productos/nuevo',
   requireOwner,
-  uploadImage.single('foto'),
+  uploadProductImages,
   checkCsrf,
   asyncHandler(async (req, res) => {
     const categories = await listCategoriesAsync();
-    let imageUrl = String(req.body?.imagen || '').trim();
     const draft = {
       id: String(req.body?.id || '').trim(),
       nombre: String(req.body?.nombre || '').trim(),
+      descripcion: String(req.body?.descripcion || '').trim(),
       categoria: String(req.body?.categoria || '').trim() || 'Otros',
       precio_referencia: req.body?.precio_referencia,
       costo: req.body?.costo || 0,
-      imagen: imageUrl || '/assets/img/perfil/2.webp',
+      imagen: String(req.body?.imagen || '').trim() || '/assets/img/perfil/2.webp',
+      imagenes: toArray(req.body?.existingImages),
       peso_spin: req.body?.peso_spin || 10,
       activo: parseCheckbox(req.body?.activo),
       flags: {
@@ -617,16 +817,15 @@ router.post(
     const initialStock = req.body?.stock !== undefined && req.body.stock !== '' ? req.body.stock : 0;
 
     try {
-      if (req.file && req.file.buffer?.length) {
-        const uploaded = await saveMediaToFirestore(req.file.buffer);
-        imageUrl = uploaded.url;
-        draft.imagen = imageUrl;
-      }
+      const imagenes = await resolveUploadedImages(req, { fallbackExisting: [] });
+      draft.imagenes = imagenes;
+      draft.imagen = imagenes[0];
 
       const saved = await upsertProduct(
         {
           ...draft,
-          imagen: imageUrl || undefined,
+          imagen: imagenes[0],
+          imagenes,
         },
         { isNew: true },
       );
@@ -755,7 +954,7 @@ router.get(
 router.post(
   '/productos/:id',
   requireOwner,
-  uploadImage.single('foto'),
+  uploadProductImages,
   checkCsrf,
   asyncHandler(async (req, res, next) => {
     const [existing, categories] = await Promise.all([
@@ -764,14 +963,15 @@ router.post(
     ]);
     if (!existing) return next();
 
-    let imageUrl = String(req.body?.imagen || '').trim() || existing.imagen;
     const draft = {
       id: existing.id,
       nombre: String(req.body?.nombre || '').trim(),
+      descripcion: String(req.body?.descripcion || '').trim(),
       categoria: String(req.body?.categoria || '').trim() || existing.categoria,
       precio_referencia: req.body?.precio_referencia,
       costo: req.body?.costo ?? existing.costo,
-      imagen: imageUrl,
+      imagen: existing.imagen,
+      imagenes: existing.imagenes || [existing.imagen],
       peso_spin: req.body?.peso_spin ?? existing.peso_spin,
       activo: parseCheckbox(req.body?.activo),
       flags: {
@@ -783,15 +983,25 @@ router.post(
     const nextStockRaw = req.body?.stock;
 
     try {
-      if (req.file && req.file.buffer?.length) {
-        const uploaded = await saveMediaToFirestore(req.file.buffer);
-        imageUrl = uploaded.url;
-        draft.imagen = imageUrl;
-      }
+      const imagenes = await resolveUploadedImages(req, {
+        fallbackExisting: existing.imagenes || [existing.imagen],
+      });
+      draft.imagenes = imagenes;
+      draft.imagen = imagenes[0];
 
-      const saved = await upsertProduct({ ...draft, imagen: imageUrl }, { isNew: false });
+      const saved = await upsertProduct(
+        {
+          ...draft,
+          imagen: imagenes[0],
+          imagenes,
+          isCombo: existing.isCombo,
+          comboItems: existing.comboItems,
+          showOnHome: existing.showOnHome,
+        },
+        { isNew: false },
+      );
 
-      if (nextStockRaw !== undefined && String(nextStockRaw).trim() !== '') {
+      if (!existing.isCombo && nextStockRaw !== undefined && String(nextStockRaw).trim() !== '') {
         await setProductStock(saved.id, nextStockRaw, {
           reason: 'edicion_producto',
           note: 'Actualizado al editar producto',
@@ -882,6 +1092,7 @@ router.post(
     await updateStoreSettings({
       shippingFlat: Math.max(0, Number(req.body?.shippingFlat) || 0),
       freeShippingMin: Math.max(0, Number(req.body?.freeShippingMin) || 0),
+      newArrivalsDays: Math.min(90, Math.max(1, Math.floor(Number(req.body?.newArrivalsDays) || 7))),
       whatsapp: String(req.body?.whatsapp || '').trim(),
       manualPaymentInfo: String(req.body?.manualPaymentInfo || '').trim(),
       legalName: String(req.body?.legalName || '').trim().slice(0, 140),

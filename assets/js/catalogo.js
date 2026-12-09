@@ -1,9 +1,10 @@
 /*
 CATALOGO.JS
-Render del catálogo con buscador, filtro de categorías, orden y stock seguro
+Render del catálogo con buscador, filtro de categorías, ofertas Flash, modal ampliado y stock seguro
 */
 import {
     cargarInventario,
+    getInventario,
     getProductosCatalogo,
     obtenerStock,
     onStockChange
@@ -14,12 +15,67 @@ import {
     inicializarCarrito
 } from "./carrito.js";
 
+import {
+    openProductModal,
+    mostrarToastTienda
+} from "./product-modal.js";
+
 let categoriaActiva = "";
 let textoBusqueda = "";
 let ordenActivo = "relevancia";
+let soloOfertas = false;
+
+function normalizeImgSrc(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return "/assets/img/perfil/2.webp";
+    if (/^https?:\/\//i.test(raw) || raw.startsWith("/")) return raw;
+    return "/" + raw.replace(/^\.?\//, "");
+}
+
+function formatearPrecio(valor) {
+    return (Number(valor) || 0).toLocaleString("es-CO");
+}
+
+function syncOfferFilterChip() {
+    const toolbar = document.getElementById("categoria-filtros");
+    if (!toolbar) return;
+    const inv = getInventario();
+    const hasSale = Boolean(inv?.flashSale?.active && Number(inv?.flashSale?.percent) > 0);
+    let btn = document.getElementById("filtro-ofertas-btn");
+
+    if (!hasSale && !soloOfertas) {
+        if (btn) btn.remove();
+        return;
+    }
+
+    if (!btn) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "filtro-ofertas-btn";
+        btn.className = "catalog-offer-chip";
+        const counter = document.getElementById("catalogo-contador");
+        if (counter) toolbar.insertBefore(btn, counter);
+        else toolbar.appendChild(btn);
+
+        btn.addEventListener("click", () => {
+            soloOfertas = !soloOfertas;
+            syncOfferFilterChip();
+            renderCatalogo();
+        });
+    }
+
+    btn.classList.toggle("is-active", soloOfertas);
+    btn.setAttribute("aria-pressed", soloOfertas ? "true" : "false");
+    btn.textContent = soloOfertas ? "✓ Solo ofertas Flash" : "⚡ Ver ofertas Flash";
+}
 
 async function initCatalogo() {
     if (!document.getElementById("catalogo")) return;
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("oferta") === "1") {
+        soloOfertas = true;
+    }
 
     await cargarInventario();
     inicializarCarrito();
@@ -43,6 +99,7 @@ async function initCatalogo() {
         renderCatalogo();
     });
 
+    syncOfferFilterChip();
     renderCatalogo();
     onStockChange(() => renderCatalogo());
 }
@@ -51,49 +108,6 @@ if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initCatalogo);
 } else {
     initCatalogo();
-}
-
-/* ===============================
-NOTIFICACIÓN TOAST NO INTRUSIVA
-=============================== */
-let toastTimer = null;
-function mostrarToastCatalogo(texto, esError = false) {
-    let toast = document.getElementById("su-catalog-toast");
-    if (!toast) {
-        toast = document.createElement("div");
-        toast.id = "su-catalog-toast";
-        toast.setAttribute("role", "status");
-        toast.setAttribute("aria-live", "polite");
-        toast.style.cssText =
-            "position:fixed; top:18px; right:18px; z-index:3500; padding:12px 18px; border-radius:10px;" +
-            "background:rgba(17,17,34,0.96); backdrop-filter:blur(10px); color:var(--color-text);" +
-            "box-shadow:0 8px 24px rgba(0,0,0,0.45); font-size:0.92rem; max-width:340px;" +
-            "transition:opacity 0.25s ease, transform 0.25s ease; opacity:0; transform:translateY(-8px);";
-        document.body.appendChild(toast);
-    }
-    toast.style.border = esError ? "1px solid #ff4c4c" : "1px solid var(--color-accent)";
-    toast.textContent = texto;
-    toast.style.display = "block";
-    requestAnimationFrame(() => {
-        toast.style.opacity = "1";
-        toast.style.transform = "translateY(0)";
-    });
-
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-        toast.style.opacity = "0";
-        toast.style.transform = "translateY(-8px)";
-        setTimeout(() => {
-            if (toast.style.opacity === "0") toast.style.display = "none";
-        }, 260);
-    }, 2600);
-}
-
-/* ===============================
-UTILIDAD DE PRECIO
-=============================== */
-function formatearPrecio(valor) {
-    return valor.toLocaleString("es-CO");
 }
 
 /* ===============================
@@ -108,6 +122,10 @@ function renderCatalogo() {
 
     let productos = getProductosCatalogo().slice();
 
+    if (soloOfertas) {
+        productos = productos.filter(p => Number(p.descuento_porcentaje) > 0);
+    }
+
     if (categoriaActiva) {
         productos = productos.filter(p => (p.categoria || "").trim() === categoriaActiva);
     }
@@ -115,7 +133,8 @@ function renderCatalogo() {
     if (textoBusqueda) {
         productos = productos.filter(p =>
             (p.nombre || "").toLowerCase().includes(textoBusqueda) ||
-            (p.categoria || "").toLowerCase().includes(textoBusqueda)
+            (p.categoria || "").toLowerCase().includes(textoBusqueda) ||
+            (p.descripcion || "").toLowerCase().includes(textoBusqueda)
         );
     }
 
@@ -142,19 +161,31 @@ function renderCatalogo() {
         const card = document.createElement("div");
         card.className = "card producto-card";
 
-        const imgSrc = "/" + String(producto.imagen || "").replace(/^\.?\//, "");
+        const imgSrc = normalizeImgSrc(producto.imagen);
+        const photoCount = Array.isArray(producto.imagenes) && producto.imagenes.length > 0
+            ? producto.imagenes.length
+            : 1;
+
+        const badges = [];
+        if (producto.isCombo) badges.push('<span class="su-pill su-pill--combo">Combo</span>');
+        if (producto.isNew) badges.push('<span class="su-pill su-pill--new">Nuevo</span>');
+        if (Number(producto.descuento_porcentaje) > 0) {
+            badges.push(`<span class="su-pill su-pill--sale">-${producto.descuento_porcentaje}%</span>`);
+        }
 
         const precioHtml = producto.precio_original && producto.precio_original > producto.precio_referencia
             ? `<p><del style="color:var(--color-text-muted); margin-right:6px;">$${formatearPrecio(producto.precio_original)}</del><strong style="color:var(--color-accent);">$${formatearPrecio(producto.precio_referencia)}</strong></p>`
             : `<p><strong>$${formatearPrecio(producto.precio_referencia)}</strong></p>`;
 
         card.innerHTML = `
-        <div class="producto-imagen">
-            <img src="${imgSrc}" alt="${producto.nombre}">
+        <div class="producto-imagen producto-imagen--clickable" role="button" tabindex="0" aria-label="Ampliar fotos y detalles de ${producto.nombre}">
+            <img src="${imgSrc}" alt="${producto.nombre}" loading="lazy">
+            ${badges.length ? `<div class="producto-badges">${badges.join("")}</div>` : ""}
+            ${photoCount > 1 ? `<span class="producto-photo-count">1/${photoCount}</span>` : ""}
         </div>
 
         <div class="producto-info">
-            <h3>${producto.nombre}</h3>
+            <h3 class="producto-title--clickable" role="button" tabindex="0">${producto.nombre}</h3>
             ${precioHtml}
             <small>Stock disponible: ${stockActual}</small>
         </div>
@@ -168,6 +199,23 @@ function renderCatalogo() {
             <button class="agregar" disabled>Agregar al carrito</button>
         </div>
         `;
+
+        const triggerModal = () => {
+            openProductModal(producto, { onAdded: () => renderCatalogo() });
+        };
+
+        const imgWrap = card.querySelector(".producto-imagen--clickable");
+        const titleEl = card.querySelector(".producto-title--clickable");
+        [imgWrap, titleEl].forEach((el) => {
+            if (!el) return;
+            el.addEventListener("click", triggerModal);
+            el.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    triggerModal();
+                }
+            });
+        });
 
         let cantidad = 0;
 
@@ -216,9 +264,9 @@ function renderCatalogo() {
                 for (let i = 0; i < cantidad; i++) {
                     await agregarProductoCatalogo(producto);
                 }
-                mostrarToastCatalogo(`Agregaste ${cantidad} unidad(es) de ${producto.nombre} al carrito.`);
+                mostrarToastTienda(`Agregaste ${cantidad} unidad(es) de ${producto.nombre} al carrito.`);
             } catch (err) {
-                mostrarToastCatalogo(err?.message || "No se pudo agregar al carrito.", true);
+                mostrarToastTienda(err?.message || "No se pudo agregar al carrito.", true);
             }
             renderCatalogo();
         };

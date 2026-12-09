@@ -28,25 +28,122 @@ function catalogError(message, status = 400) {
   return Object.assign(new Error(message), { status });
 }
 
+const DEFAULT_IMAGE = '/assets/img/perfil/2.webp';
+export const MAX_PRODUCT_IMAGES = 6;
+
+export function normalizeImagesList(rawImages, fallbackImagen = '') {
+  const list = [];
+  const seen = new Set();
+  const push = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    list.push(clean);
+  };
+
+  if (Array.isArray(rawImages)) {
+    for (const img of rawImages) push(img);
+  } else if (typeof rawImages === 'string' && rawImages.trim()) {
+    for (const img of rawImages.split(/[\r\n,]+/)) push(img);
+  }
+
+  if (fallbackImagen) {
+    const cleanFallback = String(fallbackImagen).trim();
+    if (cleanFallback && !seen.has(cleanFallback)) {
+      list.unshift(cleanFallback);
+      seen.add(cleanFallback);
+    }
+  }
+
+  if (list.length === 0) {
+    list.push(DEFAULT_IMAGE);
+  }
+  return list.slice(0, MAX_PRODUCT_IMAGES);
+}
+
+export function normalizeComboItems(rawItems) {
+  if (!Array.isArray(rawItems)) return [];
+  const merged = new Map();
+  for (const row of rawItems) {
+    const productId = String(row?.productId || row?.id || '').trim();
+    const qty = Math.floor(Number(row?.qty) || 0);
+    if (!productId || !Number.isFinite(qty) || qty < 1) continue;
+    merged.set(productId, Math.min(20, (merged.get(productId) || 0) + qty));
+  }
+  return [...merged.entries()].map(([productId, qty]) => ({ productId, qty }));
+}
+
 function normalizeProductDoc(id, data = {}) {
+  const imagenes = normalizeImagesList(data.imagenes, data.imagen);
+  const comboItems = normalizeComboItems(data.comboItems);
+  const isCombo = Boolean(data.isCombo) && comboItems.length > 0;
   return {
     id: data.id || id,
     nombre: String(data.nombre || '').trim(),
-    imagen: String(data.imagen || '/assets/img/perfil/2.webp').trim(),
+    imagen: imagenes[0],
+    imagenes,
+    descripcion: String(data.descripcion || '').trim().slice(0, 600),
     precio_referencia: Math.max(0, Math.round(Number(data.precio_referencia) || 0)),
     costo: Math.max(0, Math.round(Number(data.costo) || 0)),
-    categoria: String(data.categoria || 'Otros').trim() || 'Otros',
+    categoria: String(data.categoria || (isCombo ? 'Combos' : 'Otros')).trim() || 'Otros',
     flags: {
       catalogo: Boolean(data.flags?.catalogo),
-      spin_estandar: Boolean(data.flags?.spin_estandar),
-      spin_premium: Boolean(data.flags?.spin_premium),
+      spin_estandar: isCombo ? false : Boolean(data.flags?.spin_estandar),
+      spin_premium: isCombo ? false : Boolean(data.flags?.spin_premium),
     },
     peso_spin: Math.max(1, Math.floor(Number(data.peso_spin) || 1)),
+    isCombo,
+    comboItems,
+    showOnHome: Boolean(data.showOnHome),
     activo: data.activo !== false,
     position: Number.isFinite(Number(data.position)) ? Number(data.position) : 9999,
     createdAt: data.createdAt || '',
     updatedAt: data.updatedAt || '',
   };
+}
+
+/** Calcula el stock efectivo de un producto o combo a partir del mapa de stock real en Firestore. */
+export function computeProductStock(product, stockMap = {}) {
+  if (!product) return 0;
+  if (product.isCombo && Array.isArray(product.comboItems) && product.comboItems.length > 0) {
+    let minUnits = Infinity;
+    for (const comp of product.comboItems) {
+      const avail = Number.isFinite(stockMap[comp.productId]) ? Math.max(0, stockMap[comp.productId]) : 0;
+      const units = Math.floor(avail / Math.max(1, Number(comp.qty) || 1));
+      if (units < minUnits) minUnits = units;
+    }
+    return Number.isFinite(minUnits) ? Math.max(0, minUnits) : 0;
+  }
+  return Number.isFinite(stockMap[product.id]) ? Math.max(0, stockMap[product.id]) : 0;
+}
+
+/** Expande una lista de [{ id, qty }] a unidades de stock físico (desglosando combos en sus componentes). */
+export function expandItemsToStockUnits(items, byId) {
+  const merged = new Map();
+  for (const it of items || []) {
+    const id = String(it?.id || '').trim();
+    const qty = Number(it?.qty) || 0;
+    if (!id || qty <= 0) continue;
+    const prod = byId?.get ? byId.get(id) : null;
+    if (prod?.isCombo && Array.isArray(prod.comboItems) && prod.comboItems.length > 0) {
+      for (const comp of prod.comboItems) {
+        const compQty = (Number(comp.qty) || 1) * qty;
+        merged.set(comp.productId, (merged.get(comp.productId) || 0) + compQty);
+      }
+    } else {
+      merged.set(id, (merged.get(id) || 0) + qty);
+    }
+  }
+  return [...merged.entries()].map(([id, qty]) => ({ id, qty }));
+}
+
+/** Determina si un producto fue agregado dentro de la ventana de días de "Recién llegados". */
+export function isProductNew(product, days = 7, nowMs = Date.now()) {
+  if (!product || product.isCombo) return false;
+  const createdMs = Date.parse(product.createdAt || '');
+  if (!Number.isFinite(createdMs) || createdMs <= 0) return false;
+  const windowMs = Math.max(1, Number(days) || 7) * 24 * 60 * 60_000;
+  return nowMs - createdMs <= windowMs && createdMs <= nowMs + 60_000;
 }
 
 /** Lee el archivo semilla `data/inventario.json` de forma síncrona. */
@@ -101,7 +198,15 @@ export async function getCatalog({ includeInactive = false } = {}) {
       const snap = await db.collection(PRODUCTS_COL).get();
       if (snap.size > 0) {
         allProducts = snap.docs
-          .map((d) => normalizeProductDoc(d.id, d.data()))
+          .map((d) => {
+            const raw = d.data() || {};
+            const seedProd = seed.byId.get(d.id);
+            const merged =
+              !raw.descripcion && seedProd?.descripcion
+                ? { ...raw, descripcion: seedProd.descripcion }
+                : raw;
+            return normalizeProductDoc(d.id, merged);
+          })
           .sort((a, b) => a.position - b.position || a.nombre.localeCompare(b.nombre, 'es'));
         fromFirestore = true;
       } else {
@@ -213,25 +318,60 @@ export async function upsertProduct(raw, { isNew = false } = {}) {
   }
 
   const prev = existingSnap.exists ? existingSnap.data() : null;
-  const imagen =
-    String(raw?.imagen || '').trim() ||
-    prev?.imagen ||
-    '/assets/img/perfil/2.webp';
+  const rawImagenes =
+    raw?.imagenes !== undefined ? raw.imagenes : prev?.imagenes || (prev?.imagen ? [prev.imagen] : []);
+  const imagenes = normalizeImagesList(
+    rawImagenes,
+    String(raw?.imagen || '').trim() || (raw?.imagenes === undefined ? prev?.imagen : ''),
+  );
+  const imagen = imagenes[0];
+
+  const isCombo = Boolean(raw?.isCombo);
+  const comboItems = isCombo ? normalizeComboItems(raw?.comboItems) : [];
+  if (isCombo) {
+    if (comboItems.length === 0) {
+      throw catalogError('Un combo debe incluir al menos un producto componente.', 400);
+    }
+    const { byId } = await getCatalog({ includeInactive: true });
+    for (const comp of comboItems) {
+      if (comp.productId === id) {
+        throw catalogError('Un combo no puede incluirse a sí mismo.', 400);
+      }
+      const target = byId.get(comp.productId);
+      if (!target) {
+        throw catalogError(`Producto componente no encontrado: ${comp.productId}`, 400);
+      }
+      if (target.isCombo) {
+        throw catalogError('Un combo no puede incluir otro combo como componente.', 400);
+      }
+    }
+  }
+
+  const descripcion =
+    raw?.descripcion !== undefined
+      ? String(raw.descripcion || '').trim().slice(0, 600)
+      : String(prev?.descripcion || '').trim().slice(0, 600);
 
   const now = nowIso();
   const doc = {
     id,
     nombre,
     imagen,
+    imagenes,
+    descripcion,
     precio_referencia: precio,
     costo,
-    categoria,
+    categoria: isCombo ? String(raw?.categoria || 'Combos').trim() || 'Combos' : categoria,
     flags: {
-      catalogo: Boolean(raw?.flags?.catalogo),
-      spin_estandar: Boolean(raw?.flags?.spin_estandar),
-      spin_premium: Boolean(raw?.flags?.spin_premium),
+      catalogo: isCombo ? (raw?.flags?.catalogo !== undefined ? Boolean(raw.flags.catalogo) : true) : Boolean(raw?.flags?.catalogo),
+      spin_estandar: isCombo ? false : Boolean(raw?.flags?.spin_estandar),
+      spin_premium: isCombo ? false : Boolean(raw?.flags?.spin_premium),
     },
     peso_spin: pesoSpin,
+    isCombo,
+    comboItems,
+    showOnHome:
+      raw?.showOnHome !== undefined ? Boolean(raw.showOnHome) : Boolean(prev?.showOnHome),
     activo: raw?.activo === undefined ? (prev ? prev.activo !== false : true) : Boolean(raw.activo),
     position: Number.isFinite(Number(raw?.position))
       ? Number(raw.position)
@@ -243,6 +383,19 @@ export async function upsertProduct(raw, { isNew = false } = {}) {
   await ref.set(doc, { merge: true });
   invalidateCatalogCache();
   return doc;
+}
+
+/** Elimina un producto o combo de Firestore `products/{id}`. */
+export async function deleteProduct(id) {
+  await ensureCatalogSeeded();
+  const cleanId = String(id || '').trim();
+  if (!cleanId) throw catalogError('Producto no encontrado.', 404);
+  const ref = getDb().collection(PRODUCTS_COL).doc(cleanId);
+  const snap = await ref.get();
+  if (!snap.exists) throw catalogError('Producto no encontrado.', 404);
+  await ref.delete();
+  invalidateCatalogCache();
+  return { id: cleanId, nombre: snap.data()?.nombre || cleanId };
 }
 
 /** Activa o desactiva la visibilidad pública de un producto en Firestore. */
@@ -262,12 +415,28 @@ export async function toggleProductActive(id) {
 }
 
 /** Elimina campos internos (costo) antes de enviar al navegador. */
-export function toPublicProduct(p, stock, flashSale = null) {
-  const sale = applyFlashSale(p.precio_referencia, flashSale);
+export function toPublicProduct(p, stock, flashSale = null, { byId = null, newArrivalsDays = 7 } = {}) {
+  const sale = applyFlashSale(p.precio_referencia, flashSale, p);
+  const imagenes = normalizeImagesList(p.imagenes, p.imagen);
+  const comboItems =
+    p.isCombo && Array.isArray(p.comboItems)
+      ? p.comboItems.map((c) => {
+          const comp = byId?.get ? byId.get(c.productId) : null;
+          return {
+            productId: c.productId,
+            qty: c.qty,
+            nombre: comp?.nombre || c.productId,
+            imagen: comp?.imagen || DEFAULT_IMAGE,
+          };
+        })
+      : [];
+
   return {
     id: p.id,
     nombre: p.nombre,
-    imagen: p.imagen,
+    imagen: imagenes[0],
+    imagenes,
+    descripcion: p.descripcion || '',
     precio: sale.precio,
     ...(sale.precioOriginal !== null
       ? { precio_original: sale.precioOriginal, descuento_porcentaje: sale.descuentoPorcentaje }
@@ -275,6 +444,11 @@ export function toPublicProduct(p, stock, flashSale = null) {
     categoria: p.categoria,
     flags: p.flags,
     peso_spin: p.peso_spin,
+    isCombo: Boolean(p.isCombo),
+    ...(comboItems.length ? { comboItems } : {}),
+    showOnHome: Boolean(p.showOnHome),
+    isNew: isProductNew(p, newArrivalsDays),
+    createdAt: p.createdAt || '',
     stock: Number.isFinite(stock) ? stock : 0,
   };
 }

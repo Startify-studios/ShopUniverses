@@ -16,7 +16,7 @@
 // ========================================================
 import crypto from 'node:crypto';
 import { getDb } from './firebase.js';
-import { getCatalog, getProduct, getProductAsync } from './catalog.js';
+import { getCatalog, getProduct, getProductAsync, computeProductStock, expandItemsToStockUnits } from './catalog.js';
 import { config } from '../config.js';
 import { nowIso } from './util.js';
 
@@ -75,8 +75,20 @@ export async function getStockMap() {
   return map;
 }
 
+/** Agrega al mapa de stock el stock efectivo calculado de cada combo según sus componentes. */
+export function withComboStocks(stockMap, productos = []) {
+  const out = { ...stockMap };
+  for (const p of productos) {
+    if (p?.isCombo) {
+      out[p.id] = computeProductStock(p, stockMap);
+    }
+  }
+  return out;
+}
+
 /**
  * Reserva stock de forma atómica. Si algún producto no alcanza, no se descuenta nada.
+ * Los combos se expanden automáticamente a las unidades físicas de sus productos componentes.
  * Devuelve { reservationId, token, holdUntil, items }. El token solo se entrega una vez.
  */
 export async function reserveStock(
@@ -84,7 +96,8 @@ export async function reserveStock(
   { source = 'catalogo', holdMinutes = config.store.holdMinutes, reservationId = null, token: providedToken = null } = {},
 ) {
   const { byId } = await getCatalog({ includeInactive: false });
-  const items = normalizeItems(rawItems, byId);
+  const normalized = normalizeItems(rawItems, byId);
+  const items = expandItemsToStockUnits(normalized, byId);
   const db = getDb();
   const token = providedToken || crypto.randomBytes(24).toString('base64url');
   const resRef = reservationId ? db.collection(RESERVATIONS).doc(String(reservationId)) : db.collection(RESERVATIONS).doc();

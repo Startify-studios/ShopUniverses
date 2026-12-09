@@ -4,6 +4,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { listCategoriesAsync } from '../lib/catalog.js';
+import { getHomeShowcase } from '../lib/showcase.js';
 import { getMediaById } from '../lib/images.js';
 import { getStoreSettings } from '../lib/promotions.js';
 import { DEPARTMENTS, getOrderByCode, reconcileWompiTransaction } from '../lib/orders.js';
@@ -110,14 +111,19 @@ router.get('/spin.html', (req, res) => res.redirect(301, '/spin'));
 router.get('/carrito.html', (req, res) => res.redirect(301, '/carrito'));
 
 // Vistas principales
-router.get('/', (req, res) => {
-  res.render('home', {
-    title: null,
-    activeNav: 'inicio',
-    metaDescription:
-      'ShopUniverses: importaciones, productos únicos y ruleta de premios en Colombia. Compra fácil y seguro con Wompi, Nequi, PSE y envíos nacionales.',
-  });
-});
+router.get(
+  '/',
+  asyncHandler(async (req, res) => {
+    const showcase = await getHomeShowcase();
+    res.render('home', {
+      title: null,
+      activeNav: 'inicio',
+      showcase,
+      metaDescription:
+        'ShopUniverses: importaciones, productos únicos y ruleta de premios en Colombia. Compra fácil y seguro con Wompi, Nequi, PSE y envíos nacionales.',
+    });
+  }),
+);
 
 router.get(
   '/catalogo',

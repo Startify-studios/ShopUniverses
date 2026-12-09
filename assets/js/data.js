@@ -90,8 +90,8 @@ async function aceptarRuletaAPI(spinToken) {
   return apiPost("/api/spin/accept", { spinToken });
 }
 
-async function validarCuponAPI(code, subtotal) {
-  return apiPost("/api/coupons/validate", { code, subtotal });
+async function validarCuponAPI(code, subtotal, items = null) {
+  return apiPost("/api/coupons/validate", { code, subtotal, items });
 }
 
 async function crearOrdenAPI(payload) {

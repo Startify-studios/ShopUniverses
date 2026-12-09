@@ -33,17 +33,17 @@ function showAlert(msg) {
 
 function resolveUnitPrice(item, inv) {
   const flash = inv?.flashSale;
-  const applyFlash = (base) => {
+  const applyGlobalFlash = (base) => {
     const pct = Number(flash?.percent) || 0;
-    if (flash?.active && pct > 0 && pct <= 90) {
+    if (flash?.active && flash?.scope !== "selected" && pct > 0 && pct <= 90) {
       return Math.round((Number(base) * (100 - pct)) / 100);
     }
     return Number(base) || 0;
   };
 
   if (item.tipo === "producto" && item.origen === "spin") return 0;
-  if (item.tipo === "spin_base") return applyFlash(inv?.config?.spin?.precio_base || item.precio);
-  if (item.tipo === "spin_premium") return applyFlash(inv?.config?.spin?.premium_precio || item.precio);
+  if (item.tipo === "spin_base") return applyGlobalFlash(inv?.config?.spin?.precio_base || item.precio);
+  if (item.tipo === "spin_premium") return applyGlobalFlash(inv?.config?.spin?.premium_precio || item.precio);
 
   const prod = inv?.productos?.find((p) => p.id === item.id);
   return prod ? Number(prod.precio_referencia) || 0 : Number(item.precio) || 0;
@@ -144,8 +144,9 @@ function renderSummary() {
   let discount = 0;
   const rowDiscount = document.getElementById("row-discount");
   if (appliedCoupon && currentSubtotal > 0) {
-    discount =
-      appliedCoupon.type === "percent"
+    discount = Number.isFinite(Number(appliedCoupon.discountAmount))
+      ? Math.min(currentSubtotal, Math.max(0, Number(appliedCoupon.discountAmount)))
+      : appliedCoupon.type === "percent"
         ? Math.min(currentSubtotal, Math.round((currentSubtotal * appliedCoupon.value) / 100))
         : Math.min(currentSubtotal, Math.round(appliedCoupon.value));
     if (rowDiscount) rowDiscount.style.display = "flex";
@@ -197,11 +198,23 @@ async function handleApplyCoupon() {
   }
 
   try {
-    const res = await validarCuponAPI(code, currentSubtotal);
+    const inv = getInventario();
+    const cartItems = getItemsCarrito().map((it) => {
+      const unit = resolveUnitPrice(it, inv);
+      const qty = Number(it.qty) || 1;
+      const prod = inv?.productos?.find((p) => p.id === it.id);
+      return {
+        id: it.id,
+        categoria: prod?.categoria || "",
+        lineTotal: unit * qty,
+      };
+    });
+    const res = await validarCuponAPI(code, currentSubtotal, cartItems);
     appliedCoupon = res;
     if (msgEl) {
       msgEl.style.color = "var(--color-accent)";
-      msgEl.textContent = `Cupón ${res.code} aplicado (${res.remainingUses} usos disponibles).`;
+      const scopeNote = res.scope === "selected" ? " sobre productos seleccionados" : "";
+      msgEl.textContent = `Cupón ${res.code} aplicado${scopeNote} (${res.remainingUses} usos disponibles).`;
     }
     renderSummary();
   } catch (err) {
