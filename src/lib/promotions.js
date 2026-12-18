@@ -10,6 +10,10 @@ const SETTINGS_COL = 'settings';
 const SETTINGS_DOC = 'store';
 const COUPONS_COL = 'coupons';
 
+let _settingsCache = null;
+let _settingsCacheDb = null;
+let _settingsCacheAt = 0;
+
 function normalizeStringList(raw) {
   const arr = Array.isArray(raw) ? raw : typeof raw === 'string' && raw.trim() ? [raw] : [];
   const seen = new Set();
@@ -44,22 +48,38 @@ function defaultSettings() {
     nit: config.store.nit,
     city: config.store.city,
     email: config.store.email,
+    taxNotice: 'No responsable de IVA',
   };
 }
 
-/** Lee los ajustes dinámicos de la tienda (settings/store) con valores por defecto seguros. */
+/** Lee los ajustes dinámicos de la tienda (settings/store) con caché en memoria (60s) para ahorrar lecturas Firestore. */
 export async function getStoreSettings() {
   const defaults = defaultSettings();
   if (!isFirebaseConfigured()) return defaults;
 
+  const db = getDb();
+  const ttlMs = process.env.NODE_TEST_CONTEXT ? 0 : 60_000;
+  if (_settingsCache && _settingsCacheDb === db && Date.now() - _settingsCacheAt < ttlMs) {
+    return _settingsCache;
+  }
+
   try {
-    const snap = await getDb().collection(SETTINGS_COL).doc(SETTINGS_DOC).get();
-    if (!snap.exists) return defaults;
+    const snap = await db.collection(SETTINGS_COL).doc(SETTINGS_DOC).get();
+    if (!snap.exists) {
+      _settingsCache = defaults;
+      _settingsCacheDb = db;
+      _settingsCacheAt = Date.now();
+      return defaults;
+    }
     const data = snap.data() || {};
     const rawFlash = data.flashSale || {};
-    return {
+    const resolved = {
       ...defaults,
       ...data,
+      taxNotice:
+        typeof data.taxNotice === 'string' && data.taxNotice.trim()
+          ? data.taxNotice.trim().slice(0, 120)
+          : defaults.taxNotice,
       newArrivalsDays: Math.min(
         90,
         Math.max(1, Math.floor(Number(data.newArrivalsDays) || defaults.newArrivalsDays)),
@@ -72,6 +92,10 @@ export async function getStoreSettings() {
         categories: normalizeStringList(rawFlash.categories),
       },
     };
+    _settingsCache = resolved;
+    _settingsCacheDb = db;
+    _settingsCacheAt = Date.now();
+    return resolved;
   } catch (err) {
     console.warn('[promotions] No se pudieron leer ajustes desde Firestore:', err.message);
     return defaults;
@@ -84,6 +108,12 @@ export async function updateStoreSettings(patch = {}) {
   const next = {
     ...current,
     ...patch,
+    ...(patch.taxNotice !== undefined
+      ? {
+          taxNotice:
+            String(patch.taxNotice || '').trim().slice(0, 120) || 'No responsable de IVA',
+        }
+      : {}),
     newArrivalsDays:
       patch.newArrivalsDays !== undefined
         ? Math.min(90, Math.max(1, Math.floor(Number(patch.newArrivalsDays) || 7)))
@@ -102,6 +132,9 @@ export async function updateStoreSettings(patch = {}) {
   };
 
   await getDb().collection(SETTINGS_COL).doc(SETTINGS_DOC).set(next, { merge: true });
+  _settingsCache = next;
+  _settingsCacheDb = getDb();
+  _settingsCacheAt = Date.now();
   return next;
 }
 

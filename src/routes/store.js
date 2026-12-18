@@ -207,6 +207,26 @@ router.get('/checkout', (req, res) => {
 });
 
 router.get(
+  '/pedido/:code/comprobante',
+  asyncHandler(async (req, res, next) => {
+    const order = await getOrderByCode(req.params.code);
+    if (!order) return next();
+    if (!['pagado', 'enviado', 'entregado'].includes(order.status)) {
+      return res.redirect(`/pedido/${encodeURIComponent(order.code)}`);
+    }
+    res.set('Cache-Control', 'no-store');
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.render('receipt', {
+      order,
+      settings: res.locals.storeSettings,
+      store: res.locals.store,
+      siteUrl: res.locals.seo?.origin || config.siteUrl,
+      backUrl: `/pedido/${encodeURIComponent(order.code)}`,
+    });
+  }),
+);
+
+router.get(
   '/pedido/:code',
   asyncHandler(async (req, res, next) => {
     let order = await getOrderByCode(req.params.code);

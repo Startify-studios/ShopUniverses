@@ -8,11 +8,13 @@
  **************************************************/
 
 const STORAGE_STOCK_KEY = "shopuniverses_stock";
-const POLL_INTERVAL_MS  = 15_000;
+const POLL_INTERVAL_MS  = 120_000;
+const VISIBILITY_COOLDOWN_MS = 30_000;
 
 let INVENTARIO   = null;
 let _loadPromise = null;
 let _subscribed  = false;
+let _lastStockFetchAt = 0;
 
 // Callbacks que se ejecutan cuando cambia el stock disponible
 const _stockListeners = new Set();
@@ -137,6 +139,7 @@ async function cargarInventario() {
 }
 
 async function refrescarStock() {
+  _lastStockFetchAt = Date.now();
   const data = await apiFetch("/api/stock");
   const nuevo = data?.stock || {};
   const anterior = obtenerStock();
@@ -162,13 +165,13 @@ function suscribirseAlStock() {
   _subscribed = true;
 
   setInterval(() => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && Date.now() - _lastStockFetchAt >= POLL_INTERVAL_MS) {
       refrescarStock().catch((e) => console.warn("No se pudo refrescar stock:", e.message));
     }
   }, POLL_INTERVAL_MS);
 
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && Date.now() - _lastStockFetchAt >= VISIBILITY_COOLDOWN_MS) {
       refrescarStock().catch((e) => console.warn("No se pudo refrescar stock:", e.message));
     }
   });

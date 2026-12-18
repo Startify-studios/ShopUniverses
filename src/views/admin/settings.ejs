@@ -104,6 +104,10 @@
       <span>Correo de atención al cliente / PQRS</span>
       <input type="email" name="email" value="<%= settings.email || store.email %>" placeholder="correo@ejemplo.com">
     </label>
+    <label style="grid-column:1 / -1;">
+      <span>Leyenda tributaria en comprobantes de venta</span>
+      <input name="taxNotice" maxlength="120" value="<%= settings.taxNotice || 'No responsable de IVA' %>" placeholder="No responsable de IVA">
+    </label>
     <label>
       <span>Costo envío nacional (COP)</span>
       <input type="number" name="shippingFlat" min="0" value="<%= settings.shippingFlat %>">

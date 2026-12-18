@@ -64,8 +64,9 @@
     </label>
 
     <label>
-      Costo unitario interno (COP, privado)
-      <input type="number" name="costo" min="0" step="100" value="<%= product.costo ?? 0 %>">
+      Costo promedio ponderado interno (CPP, COP privado)
+      <input type="number" name="costo" min="0" step="0.0001" value="<%= product.costo ?? 0 %>">
+      <small class="muted">Para reponer unidades y recalcular CPP automáticamente, usa <a href="/admin/inventario">Inventario</a>.</small>
     </label>
 
     <label style="grid-column: 1 / -1;">

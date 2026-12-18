@@ -11,7 +11,7 @@ import path from 'node:path';
 import { config } from '../config.js';
 import { getDb, isFirebaseConfigured } from './firebase.js';
 import { applyFlashSale } from './promotions.js';
-import { slugify, nowIso } from './util.js';
+import { slugify, nowIso, round4 } from './util.js';
 
 const CATALOG_FILE = path.join(config.dataDir, 'inventario.json');
 const PRODUCTS_COL = 'products';
@@ -84,7 +84,15 @@ function normalizeProductDoc(id, data = {}) {
     imagenes,
     descripcion: String(data.descripcion || '').trim().slice(0, 600),
     precio_referencia: Math.max(0, Math.round(Number(data.precio_referencia) || 0)),
-    costo: Math.max(0, Math.round(Number(data.costo) || 0)),
+    costo: Math.max(0, round4(Number(data.costo) || 0)),
+    ultimo_costo_compra: Math.max(
+      0,
+      round4(
+        data.ultimo_costo_compra !== undefined && data.ultimo_costo_compra !== null
+          ? Number(data.ultimo_costo_compra) || 0
+          : Number(data.costo) || 0,
+      ),
+    ),
     categoria: String(data.categoria || (isCombo ? 'Combos' : 'Otros')).trim() || 'Otros',
     flags: {
       catalogo: Boolean(data.flags?.catalogo),
@@ -186,7 +194,7 @@ export async function getCatalog({ includeInactive = false } = {}) {
   }
 
   const db = getDb();
-  const ttlMs = process.env.NODE_TEST_CONTEXT ? 0 : 15_000;
+  const ttlMs = process.env.NODE_TEST_CONTEXT ? 0 : 60_000;
   let allProducts = null;
   let fromFirestore = false;
 
@@ -302,7 +310,7 @@ export async function upsertProduct(raw, { isNew = false } = {}) {
     throw catalogError('El precio de venta debe ser un número mayor o igual a 0.', 400);
   }
 
-  const costo = Math.round(Number(raw?.costo || 0));
+  const costo = round4(Number(raw?.costo || 0));
   if (!Number.isFinite(costo) || costo < 0) {
     throw catalogError('El costo del producto debe ser mayor o igual a 0.', 400);
   }
@@ -318,6 +326,16 @@ export async function upsertProduct(raw, { isNew = false } = {}) {
   }
 
   const prev = existingSnap.exists ? existingSnap.data() : null;
+  const ultimoCostoCompra = Math.max(
+    0,
+    round4(
+      raw?.ultimo_costo_compra !== undefined && raw?.ultimo_costo_compra !== null
+        ? Number(raw.ultimo_costo_compra) || 0
+        : prev?.ultimo_costo_compra !== undefined && prev?.ultimo_costo_compra !== null
+          ? Number(prev.ultimo_costo_compra) || 0
+          : costo,
+    ),
+  );
   const rawImagenes =
     raw?.imagenes !== undefined ? raw.imagenes : prev?.imagenes || (prev?.imagen ? [prev.imagen] : []);
   const imagenes = normalizeImagesList(
@@ -361,6 +379,7 @@ export async function upsertProduct(raw, { isNew = false } = {}) {
     descripcion,
     precio_referencia: precio,
     costo,
+    ultimo_costo_compra: ultimoCostoCompra,
     categoria: isCombo ? String(raw?.categoria || 'Combos').trim() || 'Combos' : categoria,
     flags: {
       catalogo: isCombo ? (raw?.flags?.catalogo !== undefined ? Boolean(raw.flags.catalogo) : true) : Boolean(raw?.flags?.catalogo),
@@ -479,6 +498,6 @@ export function legacyPublicCatalog() {
   const { config: cfg, productos } = loadCatalog();
   return {
     config: cfg,
-    productos: productos.map(({ costo, ...rest }) => rest),
+    productos: productos.map(({ costo, ultimo_costo_compra, ...rest }) => rest),
   };
 }

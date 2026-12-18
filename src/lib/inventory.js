@@ -16,9 +16,9 @@
 // ========================================================
 import crypto from 'node:crypto';
 import { getDb } from './firebase.js';
-import { getCatalog, getProduct, getProductAsync, computeProductStock, expandItemsToStockUnits } from './catalog.js';
+import { getCatalog, getProduct, getProductAsync, ensureCatalogSeeded, invalidateCatalogCache, computeProductStock, expandItemsToStockUnits } from './catalog.js';
 import { config } from '../config.js';
-import { nowIso } from './util.js';
+import { nowIso, round4 } from './util.js';
 
 const STOCK = 'stock';
 const RESERVATIONS = 'reservations';
@@ -238,10 +238,10 @@ export async function expireReservations(limit = 25) {
 }
 
 // En serverless no hay temporizadores confiables: la expiración se ejecuta de forma
-// "perezosa" en cada petición relevante, como máximo una vez por minuto por instancia.
+// "perezosa" en cada petición relevante, como máximo una vez cada 5 minutos por instancia.
 let _lastSweep = 0;
 export async function sweepExpiredIfDue() {
-  if (Date.now() - _lastSweep < 60_000) return 0;
+  if (Date.now() - _lastSweep < 5 * 60_000) return 0;
   _lastSweep = Date.now();
   try {
     return await expireReservations();
@@ -255,25 +255,56 @@ export function __resetSweepForTests() {
   _lastSweep = 0;
 }
 
-/** Registra un movimiento de inventario en la colección `stock_movements` (Kardex). */
+/** Registra un movimiento de inventario en la colección `stock_movements` (Kardex) con valoración CPP. */
 export async function recordStockMovement({
   productId,
   productName = '',
+  movementType = '',
   previousStock = 0,
   newStock = 0,
   delta = 0,
+  previousAvgCost = 0,
+  newAvgCost = 0,
+  unitCost = 0,
+  lastPurchaseCost = 0,
+  inventoryValue = null,
   reason = 'ajuste_admin',
   note = '',
   actor = '',
 }) {
   const id = `mov_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const prevQty = Number(previousStock) || 0;
+  const nextQty = Number(newStock) || 0;
+  const d = Number(delta) || 0;
+  const resolvedType =
+    movementType === 'entrada' || movementType === 'salida'
+      ? movementType
+      : d < 0
+        ? 'salida'
+        : 'entrada';
+  const prevAvg = Math.max(0, round4(Number(previousAvgCost) || 0));
+  const nextAvg = Math.max(0, round4(Number(newAvgCost !== undefined ? newAvgCost : prevAvg) || 0));
+  const lastCost = Math.max(0, round4(Number(lastPurchaseCost !== undefined ? lastPurchaseCost : nextAvg) || 0));
+  const computedValue =
+    inventoryValue !== null && inventoryValue !== undefined && Number.isFinite(Number(inventoryValue))
+      ? Math.max(0, round4(Number(inventoryValue)))
+      : nextQty <= 0
+        ? 0
+        : round4(nextQty * nextAvg);
+
   const entry = {
     id,
     productId: String(productId || '').trim(),
     productName: String(productName || '').trim(),
-    previousStock: Number(previousStock) || 0,
-    newStock: Number(newStock) || 0,
-    delta: Number(delta) || 0,
+    movementType: resolvedType,
+    previousStock: prevQty,
+    newStock: nextQty,
+    delta: d,
+    previousAvgCost: prevAvg,
+    newAvgCost: nextAvg,
+    unitCost: Math.max(0, round4(Number(unitCost !== undefined ? unitCost : nextAvg) || 0)),
+    lastPurchaseCost: lastCost,
+    inventoryValue: computedValue,
     reason: String(reason || 'ajuste_admin').trim(),
     note: String(note || '').trim().slice(0, 200),
     actor: String(actor || '').trim(),
@@ -283,14 +314,216 @@ export async function recordStockMovement({
   return entry;
 }
 
-/** Lista los últimos movimientos del Kardex ordenados del más reciente al más antiguo. */
+/**
+ * Motor puro de cálculo de Costo Promedio Ponderado (CPP).
+ * Mantiene al menos 4 decimales internos; el redondeo a 2 decimales se aplica solo al mostrar.
+ */
+export function calculateCppMovement({
+  movementType,
+  currentStock = 0,
+  currentAvgCost = 0,
+  currentLastPurchaseCost = null,
+  units,
+  unitCost = null,
+}) {
+  const type = String(movementType || '').trim().toLowerCase();
+  if (type !== 'entrada' && type !== 'salida') {
+    throw new InventoryError('El tipo de movimiento debe ser "entrada" o "salida".', 400);
+  }
+
+  const qty = Number(units);
+  if (!Number.isInteger(qty) || qty < 1 || qty > 10000) {
+    throw new InventoryError('Las unidades deben ser un número entero entre 1 y 10.000.', 400);
+  }
+
+  const previousStock = Math.max(0, Math.floor(Number(currentStock) || 0));
+  const previousAvgCost = Math.max(0, round4(Number(currentAvgCost) || 0));
+  const previousLastCost = Math.max(
+    0,
+    round4(
+      currentLastPurchaseCost !== null && currentLastPurchaseCost !== undefined
+        ? Number(currentLastPurchaseCost) || 0
+        : previousAvgCost,
+    ),
+  );
+
+  if (type === 'entrada') {
+    const incomingUnitCost = Number(unitCost);
+    if (unitCost === null || unitCost === undefined || unitCost === '' || !Number.isFinite(incomingUnitCost) || incomingUnitCost < 0) {
+      throw new InventoryError('Debes indicar un costo unitario válido (mayor o igual a 0) para la entrada.', 400);
+    }
+
+    const cleanIncoming = round4(incomingUnitCost);
+    const currentInventoryValue = previousStock === 0 ? 0 : round4(previousStock * previousAvgCost);
+    const incomingValue = round4(qty * cleanIncoming);
+    const newStock = previousStock + qty;
+    const newAvgCost =
+      previousStock === 0 ? cleanIncoming : round4((currentInventoryValue + incomingValue) / newStock);
+    const lastPurchaseCost = cleanIncoming;
+    const inventoryValue = round4(newStock * newAvgCost);
+    const costIncreased = newAvgCost > 0 && lastPurchaseCost > newAvgCost;
+    const diffPercent =
+      newAvgCost > 0 ? round4(((lastPurchaseCost - newAvgCost) / newAvgCost) * 100) : 0;
+
+    return {
+      movementType: 'entrada',
+      units: qty,
+      delta: qty,
+      previousStock,
+      newStock,
+      previousAvgCost,
+      newAvgCost,
+      unitCost: cleanIncoming,
+      lastPurchaseCost,
+      inventoryValue,
+      costIncreased,
+      diffPercent,
+    };
+  }
+
+  // Salida: NO modifica el Costo Promedio Ponderado ni el Último Costo de Compra.
+  if (qty > previousStock) {
+    throw new InventoryError(
+      `Stock insuficiente para registrar la salida (disponible: ${previousStock}, solicitado: ${qty}).`,
+      409,
+    );
+  }
+
+  const newStock = previousStock - qty;
+  const newAvgCost = previousAvgCost;
+  const lastPurchaseCost = previousLastCost;
+  const inventoryValue = newStock === 0 ? 0 : round4(newStock * newAvgCost);
+  const costIncreased = newAvgCost > 0 && lastPurchaseCost > newAvgCost;
+  const diffPercent =
+    newAvgCost > 0 ? round4(((lastPurchaseCost - newAvgCost) / newAvgCost) * 100) : 0;
+
+  return {
+    movementType: 'salida',
+    units: qty,
+    delta: -qty,
+    previousStock,
+    newStock,
+    previousAvgCost,
+    newAvgCost,
+    unitCost: previousAvgCost,
+    lastPurchaseCost,
+    inventoryValue,
+    costIncreased,
+    diffPercent,
+  };
+}
+
+/**
+ * Registra atómicamente una Entrada (compra/reposición) o Salida (venta/baja)
+ * aplicando el método de Costo Promedio Ponderado (CPP) y guardando el Kardex.
+ */
+export async function registerInventoryMovement(
+  productId,
+  { type, qty, unitCost = null, reason = '', note = '', actor = '' } = {},
+) {
+  const id = typeof productId === 'string' ? productId.trim() : '';
+  if (!id) throw new InventoryError('Producto no encontrado.', 404);
+
+  await ensureCatalogSeeded();
+
+  const db = getDb();
+  const prodRef = db.collection('products').doc(id);
+  const stockRef = db.collection(STOCK).doc(id);
+  const movId = `mov_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const movRef = db.collection(MOVEMENTS).doc(movId);
+
+  const result = await db.runTransaction(async (tx) => {
+    const [prodSnap, stockSnap] = await Promise.all([tx.get(prodRef), tx.get(stockRef)]);
+    if (!prodSnap.exists) {
+      throw new InventoryError('Producto no encontrado.', 404);
+    }
+
+    const prodData = prodSnap.data() || {};
+    if (prodData.isCombo) {
+      throw new InventoryError(
+        'Los combos no tienen stock físico propio. Registra el movimiento en sus productos base.',
+        400,
+      );
+    }
+
+    const currentStock = stockSnap.exists ? Number(stockSnap.data().Cantidad) || 0 : 0;
+    const currentAvgCost = Number(prodData.costo) || 0;
+    const currentLastPurchaseCost =
+      prodData.ultimo_costo_compra !== undefined && prodData.ultimo_costo_compra !== null
+        ? Number(prodData.ultimo_costo_compra) || 0
+        : currentAvgCost;
+
+    const calc = calculateCppMovement({
+      movementType: type,
+      currentStock,
+      currentAvgCost,
+      currentLastPurchaseCost,
+      units: qty,
+      unitCost,
+    });
+
+    const stamp = nowIso();
+    tx.set(stockRef, { Cantidad: calc.newStock }, { merge: true });
+
+    if (calc.movementType === 'entrada') {
+      tx.set(
+        prodRef,
+        {
+          costo: calc.newAvgCost,
+          ultimo_costo_compra: calc.lastPurchaseCost,
+          updatedAt: stamp,
+        },
+        { merge: true },
+      );
+    }
+
+    const resolvedReason =
+      String(reason || '').trim() ||
+      (calc.movementType === 'entrada' ? 'reposicion_compra' : 'salida_baja');
+
+    const movement = {
+      id: movId,
+      productId: id,
+      productName: String(prodData.nombre || id).trim(),
+      movementType: calc.movementType,
+      previousStock: calc.previousStock,
+      newStock: calc.newStock,
+      delta: calc.delta,
+      previousAvgCost: calc.previousAvgCost,
+      newAvgCost: calc.newAvgCost,
+      unitCost: calc.unitCost,
+      lastPurchaseCost: calc.lastPurchaseCost,
+      inventoryValue: calc.inventoryValue,
+      costIncreased: calc.costIncreased,
+      diffPercent: calc.diffPercent,
+      reason: resolvedReason,
+      note: String(note || '').trim().slice(0, 200),
+      actor: String(actor || '').trim(),
+      createdAt: stamp,
+    };
+
+    tx.set(movRef, movement);
+    return movement;
+  });
+
+  if (result.movementType === 'entrada') {
+    invalidateCatalogCache();
+  }
+
+  return result;
+}
+
+/** Lista los últimos movimientos del Kardex ordenados del más reciente al más antiguo (máx. `limit` lecturas). */
 export async function listStockMovements(limit = 30) {
-  const snap = await getDb().collection(MOVEMENTS).get();
+  const max = Math.max(1, Math.min(200, Math.floor(Number(limit) || 30)));
+  const snap = await getDb()
+    .collection(MOVEMENTS)
+    .orderBy('createdAt', 'desc')
+    .limit(max)
+    .get();
   const rows = [];
   snap.forEach((d) => rows.push(d.data()));
-  return rows
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-    .slice(0, limit);
+  return rows.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 }
 
 /** Uso interno (admin): fija la cantidad disponible de un producto en Firestore y registra Kardex. */

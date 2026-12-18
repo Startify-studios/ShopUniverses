@@ -16,7 +16,8 @@ import {
   normalizeImagesList,
   MAX_PRODUCT_IMAGES,
 } from '../lib/catalog.js';
-import { getStockMap, setProductStock, listStockMovements } from '../lib/inventory.js';
+import { getStockMap, setProductStock, registerInventoryMovement, listStockMovements } from '../lib/inventory.js';
+import { round4 } from '../lib/util.js';
 import { saveMediaToFirestore } from '../lib/images.js';
 import { parseBulkCatalogFile, importCatalogItems, exportCatalogCsv } from '../lib/import-products.js';
 import {
@@ -59,6 +60,7 @@ import {
   startAdminSession,
   clearAdminSession,
 } from '../lib/auth.js';
+import { config } from '../config.js';
 import { asyncHandler } from '../lib/http.js';
 
 const router = Router();
@@ -418,6 +420,32 @@ router.post(
 );
 
 router.get(
+  '/pedidos/:code/comprobante',
+  asyncHandler(async (req, res, next) => {
+    const [order, settings] = await Promise.all([
+      getOrderByCode(req.params.code),
+      getStoreSettings(),
+    ]);
+    if (!order) return next();
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.render('receipt', {
+      order,
+      settings,
+      store: {
+        ...config.store,
+        legalName: String(settings.legalName || config.store.legalName || '').trim(),
+        nit: String(settings.nit || config.store.nit || '').trim(),
+        city: String(settings.city || config.store.city || 'Medellín, Antioquia').trim(),
+        email: String(settings.email || config.store.email || '').trim(),
+        whatsapp: String(settings.whatsapp || config.store.whatsapp || '').trim(),
+      },
+      siteUrl: config.siteUrl,
+      backUrl: `/admin/pedidos/${encodeURIComponent(order.code)}`,
+    });
+  }),
+);
+
+router.get(
   '/pedidos/:code',
   asyncHandler(async (req, res, next) => {
     const order = await getOrderByCode(req.params.code);
@@ -728,7 +756,10 @@ async function buildProductsViewData(req, extra = {}) {
       ...p,
       stockActual: computeProductStock(p, stockMap),
     };
-    if (!isOwner) delete base.costo;
+    if (!isOwner) {
+      delete base.costo;
+      delete base.ultimo_costo_compra;
+    }
     return base;
   });
 
@@ -1034,25 +1065,149 @@ router.post(
   }),
 );
 
-// ---------------- Inventario ----------------
+// ---------------- Inventario (CPP: Entrada / Salida) ----------------
 router.get(
   '/inventario',
   asyncHandler(async (req, res) => {
-    const [{ productos }, stockMap, movements] = await Promise.all([
+    const [{ productos, byId }, stockMap, rawMovements] = await Promise.all([
       getCatalog({ includeInactive: true }),
       getStockMap(),
-      listStockMovements(30),
+      listStockMovements(40),
     ]);
     const isOwner = Boolean(req.admin?.isOwner);
     const items = productos.map((p) => {
+      const stockActual = computeProductStock(p, stockMap);
+      if (p.isCombo) {
+        const refCost = isOwner
+          ? round4(
+              (p.comboItems || []).reduce((acc, ci) => {
+                const comp = byId.get(ci.productId);
+                return acc + (Number(ci.qty) || 1) * (Number(comp?.costo) || 0);
+              }, 0),
+            )
+          : undefined;
+        const base = {
+          ...p,
+          stockActual,
+          ...(isOwner
+            ? {
+                avgCost: refCost,
+                lastPurchaseCost: refCost,
+                inventoryValue: stockActual === 0 ? 0 : round4(stockActual * refCost),
+                costIncreased: false,
+                diffPercent: 0,
+              }
+            : {}),
+        };
+        if (!isOwner) {
+          delete base.costo;
+          delete base.ultimo_costo_compra;
+        }
+        return base;
+      }
+
+      const avgCost = round4(Number(p.costo) || 0);
+      const lastPurchaseCost = round4(
+        p.ultimo_costo_compra !== undefined && p.ultimo_costo_compra !== null
+          ? Number(p.ultimo_costo_compra) || 0
+          : avgCost,
+      );
+      const inventoryValue = stockActual === 0 ? 0 : round4(stockActual * avgCost);
+      const costIncreased = avgCost > 0 && lastPurchaseCost > avgCost;
+      const diffPercent =
+        avgCost > 0 ? round4(((lastPurchaseCost - avgCost) / avgCost) * 100) : 0;
+
       const base = {
         ...p,
-        stockActual: Number.isFinite(stockMap[p.id]) ? stockMap[p.id] : 0,
+        stockActual,
+        ...(isOwner
+          ? {
+              avgCost,
+              lastPurchaseCost,
+              inventoryValue,
+              costIncreased,
+              diffPercent,
+            }
+          : {}),
       };
-      if (!isOwner) delete base.costo;
+      if (!isOwner) {
+        delete base.costo;
+        delete base.ultimo_costo_compra;
+      }
       return base;
     });
-    res.render('admin/inventory', { title: 'Inventario', items, movements });
+
+    const movements = isOwner
+      ? rawMovements
+      : rawMovements.map((m) => ({
+          id: m.id,
+          productId: m.productId,
+          productName: m.productName,
+          movementType: m.movementType || (Number(m.delta) < 0 ? 'salida' : 'entrada'),
+          previousStock: m.previousStock,
+          newStock: m.newStock,
+          delta: m.delta,
+          reason: m.reason,
+          note: m.note,
+          actor: m.actor,
+          createdAt: m.createdAt,
+        }));
+
+    const lastMovId = String(req.query.mov || '').trim();
+    const lastMovement = isOwner && lastMovId ? movements.find((m) => m.id === lastMovId) || null : null;
+    const totalInventoryValue = isOwner
+      ? round4(
+          items
+            .filter((it) => !it.isCombo)
+            .reduce((acc, it) => acc + (Number(it.inventoryValue) || 0), 0),
+        )
+      : 0;
+
+    res.render('admin/inventory', {
+      title: 'Inventario',
+      items,
+      movements,
+      lastMovement,
+      totalInventoryValue,
+      err: String(req.query.err || ''),
+    });
+  }),
+);
+
+async function handleInventoryMovement(req, res, productId) {
+  try {
+    const type = String(req.body?.type || '').trim().toLowerCase();
+    const qty = req.body?.qty;
+    const unitCost = type === 'entrada' ? req.body?.unitCost : null;
+    const note = String(req.body?.note || '').trim();
+    const movement = await registerInventoryMovement(productId, {
+      type,
+      qty,
+      unitCost,
+      note,
+      actor: req.admin.email,
+    });
+    res.redirect(`/admin/inventario?mov=${encodeURIComponent(movement.id)}`);
+  } catch (err) {
+    res.redirect(
+      `/admin/inventario?err=${encodeURIComponent(err?.message || 'No se pudo registrar el movimiento.')}`,
+    );
+  }
+}
+
+router.post(
+  '/inventario/movimiento',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    await handleInventoryMovement(req, res, req.body?.productId);
+  }),
+);
+
+router.post(
+  '/inventario/:id/movimiento',
+  requireOwner,
+  asyncHandler(async (req, res) => {
+    await handleInventoryMovement(req, res, req.params.id);
   }),
 );
 
@@ -1099,6 +1254,8 @@ router.post(
       nit: String(req.body?.nit || '').trim().slice(0, 40),
       city: String(req.body?.city || '').trim().slice(0, 80) || 'Medellín, Antioquia',
       email: String(req.body?.email || '').trim().slice(0, 120),
+      taxNotice:
+        String(req.body?.taxNotice || '').trim().slice(0, 120) || 'No responsable de IVA',
     });
     res.redirect('/admin/ajustes?ok=' + encodeURIComponent('Ajustes guardados.'));
   }),

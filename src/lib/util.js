@@ -2,10 +2,30 @@
 // UTIL.JS — Formateadores y Utilidades Comunes
 // ========================================================
 
+/** Redondea un número a 4 decimales para cálculos internos de inventario (CPP). */
+export function round4(valor) {
+  const n = Number(valor);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round((n + Number.EPSILON) * 10000) / 10000;
+}
+
 /** Formatea un número como pesos colombianos (ej. $ 25.000) */
 export function fmtCOP(valor) {
   const n = Number(valor) || 0;
   return '$ ' + n.toLocaleString('es-CO');
+}
+
+/** Formatea un monto contable en COP redondeado a 2 decimales (ej. $ 25.000,50) */
+export function fmtCOP2(valor) {
+  const n = Number(valor);
+  const safe = Number.isFinite(n) ? n : 0;
+  return (
+    '$ ' +
+    safe.toLocaleString('es-CO', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
 }
 
 /** Formatea una fecha ISO a formato legible colombiano */
