@@ -214,7 +214,7 @@ async function handleApplyCoupon() {
     if (msgEl) {
       msgEl.style.color = "var(--color-accent)";
       const scopeNote = res.scope === "selected" ? " sobre productos seleccionados" : "";
-      msgEl.textContent = `Cupón ${res.code} aplicado${scopeNote} (${res.remainingUses} usos disponibles).`;
+      msgEl.textContent = `Cupón ${res.code} aplicado${scopeNote}.`;
     }
     renderSummary();
   } catch (err) {
