@@ -92,23 +92,31 @@
         <p style="color:var(--color-text-muted);">
             Confirmamos tu pago<%= order.paymentRef ? ` (Ref: ${order.paymentRef})` : '' %>. <%= order.deliveryMethod === 'entrega_personal' ? 'Ya puedes agendar tu entrega en persona en Medellín por WhatsApp.' : 'Estamos alistando tu pedido para envío.' %>
         </p>
-        <% if (order.deliveryMethod === 'entrega_personal' && settings?.whatsapp) {
-          const waItemsPaid = (order.items || []).map(function (it) { return `${it.qty}x ${it.nombre}`; }).join(', ');
-          const waTextPaid = `Hola ShopUniverses, ya pagué mi pedido ${order.code} (${waItemsPaid}) por ${fmtCOP(order.total)}. Quiero agendar mi entrega en persona en Medellín.`;
-        %>
-        <div style="margin-top:14px;">
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <% if (order.deliveryMethod === 'entrega_personal' && settings?.whatsapp) {
+              const waItemsPaid = (order.items || []).map(function (it) { return `${it.qty}x ${it.nombre}`; }).join(', ');
+              const waTextPaid = `Hola ShopUniverses, ya pagué mi pedido ${order.code} (${waItemsPaid}) por ${fmtCOP(order.total)}. Quiero agendar mi entrega en persona en Medellín.`;
+            %>
             <a target="_blank" rel="noopener noreferrer" href="https://wa.me/<%= settings.whatsapp %>?text=<%= encodeURIComponent(waTextPaid) %>" style="text-decoration:none;">
                 <button type="button">Agendar entrega en Medellín por WhatsApp</button>
             </a>
+            <% } %>
+            <a href="/pedido/<%= encodeURIComponent(order.code) %>/comprobante" style="text-decoration:none;">
+                <button type="button" class="secondary">Ver / Descargar comprobante (PDF)</button>
+            </a>
         </div>
-        <% } %>
     </section>
-    <% } else if (order.status === 'enviado') { %>
+    <% } else if (order.status === 'enviado' || order.status === 'entregado') { %>
     <section class="card" style="border-color:var(--color-accent);">
-        <h2>Tu pedido va en camino</h2>
+        <h2><%= order.status === 'entregado' ? 'Pedido entregado' : 'Tu pedido va en camino' %></h2>
         <% if (order.tracking) { %>
         <p>Guía de seguimiento: <strong><%= order.tracking %></strong></p>
         <% } %>
+        <div style="margin-top:12px;">
+            <a href="/pedido/<%= encodeURIComponent(order.code) %>/comprobante" style="text-decoration:none;">
+                <button type="button" class="secondary">Ver / Descargar comprobante (PDF)</button>
+            </a>
+        </div>
     </section>
     <% } else if (order.status === 'cancelado') { %>
     <section class="card">

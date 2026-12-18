@@ -22,7 +22,7 @@ import {
   fetchWompiTransaction,
   getWompiEnv,
 } from './payments/wompi.js';
-import { generateOrderCode, nowIso } from './util.js';
+import { generateOrderCode, nowIso, round4 } from './util.js';
 
 const ORDERS_COL = 'orders';
 const STOCK_COL = 'stock';
@@ -443,6 +443,53 @@ export async function markOrderPaid(rawCode, { paymentRef = '', method = null } 
     ...(method ? { paymentMethod: method } : {}),
   };
   await orderRef.update(patch);
+
+  // Registrar salidas en Kardex descargando al Costo Promedio Ponderado vigente (sin alterarlo).
+  try {
+    const productItems = (order.items || []).filter((it) => it?.tipo === 'producto' && it?.id);
+    if (productItems.length > 0) {
+      const { byId: productMap } = await getCatalog({ includeInactive: true });
+      const stockUnits = expandItemsToStockUnits(
+        productItems.map((it) => ({ id: it.id, qty: Number(it.qty) || 0 })),
+        productMap,
+      );
+      const db = getDb();
+      const payLabel = method || order.paymentMethod || 'web';
+      for (const unit of stockUnits) {
+        const snap = await db.collection(STOCK_COL).doc(unit.id).get();
+        const currentStock = snap.exists ? Math.max(0, Number(snap.data().Cantidad) || 0) : 0;
+        const prod = productMap.get(unit.id);
+        const avgCost = Math.max(0, round4(Number(prod?.costo) || 0));
+        const lastCost = Math.max(
+          0,
+          round4(
+            prod?.ultimo_costo_compra !== undefined && prod?.ultimo_costo_compra !== null
+              ? Number(prod.ultimo_costo_compra) || 0
+              : avgCost,
+          ),
+        );
+        await recordStockMovement({
+          productId: unit.id,
+          productName: prod?.nombre || unit.id,
+          movementType: 'salida',
+          previousStock: currentStock + unit.qty,
+          newStock: currentStock,
+          delta: -unit.qty,
+          previousAvgCost: avgCost,
+          newAvgCost: avgCost,
+          unitCost: avgCost,
+          lastPurchaseCost: lastCost,
+          inventoryValue: currentStock === 0 ? 0 : round4(currentStock * avgCost),
+          reason: 'venta_web',
+          note: `Pedido ${code} (${payLabel})`,
+          actor: payLabel,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('[orders] No se pudo registrar Kardex de venta web:', err?.message || err);
+  }
+
   return { ...order, ...patch };
 }
 
@@ -723,13 +770,26 @@ export async function createExternalSale({
         );
       }
       const nextStock = previousStock - qty;
+      const prod = productMap.get(id);
+      const avgCost = Math.max(0, round4(Number(prod?.costo) || 0));
+      const lastPurchaseCost = Math.max(
+        0,
+        round4(
+          prod?.ultimo_costo_compra !== undefined && prod?.ultimo_costo_compra !== null
+            ? Number(prod.ultimo_costo_compra) || 0
+            : avgCost,
+        ),
+      );
       changes.push({
         ref: stockRefs[idx],
         productId: id,
-        productName: productMap.get(id)?.nombre || id,
+        productName: prod?.nombre || id,
         previousStock,
         newStock: nextStock,
         delta: -qty,
+        avgCost,
+        lastPurchaseCost,
+        inventoryValue: nextStock === 0 ? 0 : round4(nextStock * avgCost),
       });
     });
 
@@ -781,9 +841,15 @@ export async function createExternalSale({
       await recordStockMovement({
         productId: ch.productId,
         productName: ch.productName,
+        movementType: 'salida',
         previousStock: ch.previousStock,
         newStock: ch.newStock,
         delta: ch.delta,
+        previousAvgCost: ch.avgCost,
+        newAvgCost: ch.avgCost,
+        unitCost: ch.avgCost,
+        lastPurchaseCost: ch.lastPurchaseCost,
+        inventoryValue: ch.inventoryValue,
         reason: 'venta_externa',
         note: `Venta ${code} (${normChannel})`,
         actor: actorEmail,

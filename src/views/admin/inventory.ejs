@@ -1,40 +1,185 @@
 <%- include('head') %>
+<%
+  const simpleItems = items.filter(function (it) { return !it.isCombo; });
+%>
 <div class="page-head">
-  <h1>Inventario en Vivo (Firestore)</h1>
+  <div>
+    <h1>Inventario en Vivo (CPP)</h1>
+    <% if (admin.isOwner) { %>
+      <small class="muted">
+        Método: <strong>Costo Promedio Ponderado</strong> (4 decimales internos · 2 al mostrar) ·
+        Valor total: <strong><%= fmtCOP2(totalInventoryValue) %></strong>
+      </small>
+    <% } %>
+  </div>
   <div class="row">
     <% if (!admin.isOwner) { %><span class="badge">Solo lectura</span><% } %>
     <a class="btn secondary" href="/admin/productos"><%= admin.isOwner ? 'Administrar catálogo' : 'Ver productos' %></a>
   </div>
 </div>
 
+<% if (locals.err) { %>
+  <div class="alert-err"><%= err %></div>
+<% } %>
+
+<% if (admin.isOwner && locals.lastMovement) { %>
+<div class="card" style="border-color: var(--accent);">
+  <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+    <h2 style="margin:0;">Resumen del movimiento registrado</h2>
+    <span class="badge <%= lastMovement.movementType === 'entrada' ? 'pagado' : 'pendiente' %>">
+      <%= lastMovement.movementType === 'entrada' ? 'Entrada' : 'Salida' %>
+    </span>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <tr>
+        <th>Producto / SKU</th>
+        <th>Tipo</th>
+        <th class="right">Stock ant. → nuevo</th>
+        <th class="right">CPP ant. → nuevo</th>
+        <th class="right">Último costo</th>
+        <th class="right">Valor inv. actualizado</th>
+      </tr>
+      <tr>
+        <td><strong><%= lastMovement.productName %></strong><br><small class="muted"><%= lastMovement.productId %></small></td>
+        <td><%= lastMovement.movementType === 'entrada' ? 'Entrada' : 'Salida' %> (<%= lastMovement.delta > 0 ? '+' + lastMovement.delta : lastMovement.delta %> uds)</td>
+        <td class="right"><%= lastMovement.previousStock %> → <strong><%= lastMovement.newStock %></strong></td>
+        <td class="right"><%= fmtCOP2(lastMovement.previousAvgCost) %> → <strong><%= fmtCOP2(lastMovement.newAvgCost) %></strong></td>
+        <td class="right">
+          <%= fmtCOP2(lastMovement.lastPurchaseCost) %>
+          <% if (lastMovement.costIncreased) { %>
+            <br><span class="badge cancelado">↑ Subió +<%= Number(lastMovement.diffPercent || 0).toFixed(2) %>%</span>
+          <% } %>
+        </td>
+        <td class="right"><strong><%= fmtCOP2(lastMovement.inventoryValue) %></strong></td>
+      </tr>
+    </table>
+  </div>
+</div>
+<% } %>
+
+<% if (admin.isOwner && simpleItems.length > 0) { %>
+<style>
+  .cpp-form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+  }
+  .cpp-form-grid > label, .cpp-form-grid > div { min-width: 0; }
+  .cpp-span-2 { grid-column: span 2; }
+  @media (max-width: 960px) {
+    .cpp-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 600px) {
+    .cpp-form-grid { grid-template-columns: 1fr; }
+    .cpp-span-2 { grid-column: auto; }
+  }
+</style>
 <div class="card">
-  <table>
-    <tr>
-      <th>Producto</th>
-      <th>Categoría</th>
-      <th class="right">Precio</th>
-      <th class="right">Stock</th>
-      <% if (admin.isOwner) { %><th class="right">Actualizar</th><% } %>
-    </tr>
-    <% items.forEach(function (p) { %>
-    <tr>
-      <td><strong><%= p.nombre %></strong><br><small class="muted"><%= p.id %></small></td>
-      <td><%= p.categoria %></td>
-      <td class="right"><%= fmtCOP(p.precio_referencia) %></td>
-      <td class="right"><%= p.stockActual %> uds</td>
-      <% if (admin.isOwner) { %>
-      <td class="right">
-        <form method="post" action="/admin/inventario/<%= encodeURIComponent(p.id) %>/stock" class="row" style="justify-content:flex-end;">
-          <input type="hidden" name="_csrf" value="<%= csrf %>">
-          <input type="text" name="note" placeholder="Motivo / nota" style="width:150px;">
-          <input type="number" name="stock" min="0" max="10000" value="<%= p.stockActual %>" style="width:90px;">
-          <button class="sm" type="submit">Guardar</button>
-        </form>
-      </td>
-      <% } %>
-    </tr>
-    <% }); %>
-  </table>
+  <h2>Registrar Entrada o Salida</h2>
+  <form
+    id="cpp-movement-form"
+    method="post"
+    action="/admin/inventario/movimiento"
+    class="cpp-form-grid"
+  >
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+
+    <label class="cpp-span-2">
+      <span>Producto / SKU</span>
+      <select id="cpp-product-select" name="productId" required>
+        <% simpleItems.forEach(function (p) { %>
+          <option
+            value="<%= p.id %>"
+            data-stock="<%= p.stockActual %>"
+            data-cpp="<%= fmtCOP2(p.avgCost || 0) %>"
+            data-last="<%= fmtCOP2(p.lastPurchaseCost || 0) %>"
+          ><%= p.nombre %> (<%= p.stockActual %> uds)</option>
+        <% }); %>
+      </select>
+    </label>
+
+    <label>
+      <span>Tipo de movimiento</span>
+      <select id="cpp-type-select" name="type">
+        <option value="entrada">Entrada (compra)</option>
+        <option value="salida">Salida (baja)</option>
+      </select>
+    </label>
+
+    <label>
+      <span>Unidades</span>
+      <input id="cpp-qty-input" type="number" name="qty" min="1" max="10000" step="1" required placeholder="Ej. 10">
+    </label>
+
+    <label id="cpp-cost-label">
+      <span>Costo unitario nuevo (COP)</span>
+      <input id="cpp-cost-input" type="number" name="unitCost" min="0" step="0.01" required placeholder="Ej. 12000">
+    </label>
+
+    <label class="cpp-span-2">
+      <span>Nota / proveedor (opcional)</span>
+      <input type="text" name="note" maxlength="200" placeholder="Ej. Reposición proveedor, merma, daño...">
+    </label>
+
+    <div>
+      <button type="submit" style="width:100%;">Registrar movimiento</button>
+    </div>
+  </form>
+  <p id="cpp-product-hint" class="muted" style="margin:10px 0 0; font-size:0.84rem;"></p>
+</div>
+<% } %>
+
+<div class="card">
+  <h2>Existencias y Costos</h2>
+  <div style="overflow-x:auto;">
+    <table>
+      <tr>
+        <th>Producto / SKU</th>
+        <th class="right">Precio venta</th>
+        <th class="right">Stock</th>
+        <% if (admin.isOwner) { %>
+        <th class="right">CPP</th>
+        <th class="right">Último costo</th>
+        <th class="right">Valor inv.</th>
+        <th class="right">Acción</th>
+        <% } %>
+      </tr>
+      <% items.forEach(function (p) { %>
+      <tr>
+        <td>
+          <strong><%= p.nombre %></strong>
+          <% if (p.isCombo) { %><span class="badge" style="margin-left:6px;">Combo</span><% } %>
+          <br><small class="muted"><%= p.id %> · <%= p.categoria %></small>
+        </td>
+        <td class="right" style="white-space:nowrap;"><%= fmtCOP(p.precio_referencia) %></td>
+        <td class="right" style="white-space:nowrap;"><strong><%= p.stockActual %></strong> uds</td>
+        <% if (admin.isOwner) { %>
+        <td class="right" style="white-space:nowrap;"><%= fmtCOP2(p.avgCost || 0) %></td>
+        <td class="right" style="white-space:nowrap;">
+          <% if (p.isCombo) { %>
+            <small class="muted">Según base</small>
+          <% } else { %>
+            <%= fmtCOP2(p.lastPurchaseCost || 0) %>
+            <% if (p.costIncreased) { %>
+              <br><span class="badge cancelado" title="El último costo de compra está por encima del promedio">↑ +<%= Number(p.diffPercent || 0).toFixed(2) %>%</span>
+            <% } %>
+          <% } %>
+        </td>
+        <td class="right" style="white-space:nowrap;"><%= fmtCOP2(p.inventoryValue || 0) %></td>
+        <td class="right" style="white-space:nowrap;">
+          <% if (p.isCombo) { %>
+            <small class="muted">Solo lectura</small>
+          <% } else { %>
+            <button type="button" class="sm secondary" data-pick-product="<%= p.id %>">Mover</button>
+          <% } %>
+        </td>
+        <% } %>
+      </tr>
+      <% }); %>
+    </table>
+  </div>
 </div>
 
 <div class="card">
@@ -42,32 +187,63 @@
   <% if (!locals.movements || movements.length === 0) { %>
     <p class="muted">Aún no hay movimientos registrados.</p>
   <% } else { %>
-    <table>
-      <tr>
-        <th>Fecha</th>
-        <th>Producto</th>
-        <th class="right">Anterior</th>
-        <th class="right">Nuevo</th>
-        <th class="right">Cambio</th>
-        <th>Motivo</th>
-        <th>Responsable</th>
-      </tr>
-      <% movements.forEach(function (m) { %>
-      <tr>
-        <td><small><%= fmtDate(m.createdAt) %></small></td>
-        <td><strong><%= m.productName || m.productId %></strong></td>
-        <td class="right"><%= m.previousStock %></td>
-        <td class="right"><%= m.newStock %></td>
-        <td class="right">
-          <span class="badge <%= m.delta > 0 ? 'pagado' : m.delta < 0 ? 'cancelado' : '' %>">
-            <%= m.delta > 0 ? '+' + m.delta : m.delta %>
-          </span>
-        </td>
-        <td><%= m.reason %><% if (m.note) { %> — <small class="muted"><%= m.note %></small><% } %></td>
-        <td><small class="muted"><%= m.actor || '-' %></small></td>
-      </tr>
-      <% }); %>
-    </table>
+    <div style="overflow-x:auto;">
+      <table>
+        <tr>
+          <th>Fecha</th>
+          <th>Producto</th>
+          <th>Tipo</th>
+          <th class="right">Stock</th>
+          <% if (admin.isOwner) { %>
+          <th class="right">CPP</th>
+          <th class="right">Último costo</th>
+          <th class="right">Valor inv.</th>
+          <% } %>
+          <th>Motivo</th>
+          <th>Resp.</th>
+        </tr>
+        <% movements.forEach(function (m) {
+          const isEntry = m.movementType ? m.movementType === 'entrada' : Number(m.delta) >= 0;
+        %>
+        <tr>
+          <td style="white-space:nowrap;"><small><%= fmtDate(m.createdAt) %></small></td>
+          <td><strong><%= m.productName || m.productId %></strong><br><small class="muted"><%= m.productId %></small></td>
+          <td style="white-space:nowrap;">
+            <span class="badge <%= isEntry ? 'pagado' : 'cancelado' %>">
+              <%= isEntry ? 'Entrada' : 'Salida' %> <%= m.delta > 0 ? '+' + m.delta : m.delta %>
+            </span>
+          </td>
+          <td class="right" style="white-space:nowrap;"><%= m.previousStock %> → <strong><%= m.newStock %></strong></td>
+          <% if (admin.isOwner) { %>
+          <td class="right" style="white-space:nowrap;">
+            <% if (m.previousAvgCost !== undefined || m.newAvgCost !== undefined) { %>
+              <%= fmtCOP2(m.previousAvgCost || 0) %><br>→ <strong><%= fmtCOP2(m.newAvgCost || 0) %></strong>
+            <% } else { %>
+              <small class="muted">—</small>
+            <% } %>
+          </td>
+          <td class="right" style="white-space:nowrap;">
+            <% if (m.lastPurchaseCost !== undefined) { %>
+              <%= fmtCOP2(m.lastPurchaseCost || 0) %>
+            <% } else { %>
+              <small class="muted">—</small>
+            <% } %>
+          </td>
+          <td class="right" style="white-space:nowrap;">
+            <% if (m.inventoryValue !== undefined) { %>
+              <strong><%= fmtCOP2(m.inventoryValue || 0) %></strong>
+            <% } else { %>
+              <small class="muted">—</small>
+            <% } %>
+          </td>
+          <% } %>
+          <td><%= m.reason %><% if (m.note) { %> — <small class="muted"><%= m.note %></small><% } %></td>
+          <td><small class="muted"><%= m.actor || '-' %></small></td>
+        </tr>
+        <% }); %>
+      </table>
+    </div>
   <% } %>
 </div>
+<script src="/assets/js/admin-inventory.js" defer></script>
 <%- include('foot') %>

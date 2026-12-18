@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Comprobante <%= order.code %> — <%= store.name %></title>
+<link rel="icon" href="/assets/img/favicon/favicon.ico" sizes="any">
+<style>
+  :root {
+    --ink: #171726;
+    --muted: #5a5a72;
+    --line: #d9d9e6;
+    --brand: #6b3fa0;
+    --bg-soft: #f5f4fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px;
+    background: #ececf4;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    line-height: 1.45;
+    font-size: 13.5px;
+  }
+  .toolbar {
+    max-width: 820px;
+    margin: 0 auto 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 9px 18px;
+    border-radius: 999px;
+    border: none;
+    background: var(--brand);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .btn.secondary {
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+  }
+  .sheet {
+    max-width: 820px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 32px;
+    box-shadow: 0 10px 30px rgba(23, 23, 38, 0.08);
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    padding-bottom: 18px;
+    border-bottom: 2px solid var(--brand);
+    flex-wrap: wrap;
+  }
+  .brand-block {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #0d0d1a;
+    padding: 4px;
+  }
+  .brand-block h1 {
+    margin: 0 0 3px;
+    font-size: 20px;
+    color: var(--brand);
+  }
+  .brand-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0;
+  }
+  .doc-meta {
+    text-align: right;
+  }
+  .doc-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .doc-code {
+    margin: 3px 0 6px;
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--brand);
+  }
+  .status-pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    background: #e6f7f6;
+    color: #0e6f6b;
+    border: 1px solid #9bdad7;
+  }
+  .status-pill.pendiente { background: #fff8df; color: #876300; border-color: #f0d77a; }
+  .status-pill.cancelado { background: #ffecec; color: #a11d1d; border-color: #f2b4b4; }
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 20px 0;
+  }
+  .info-box {
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .info-box h2 {
+    margin: 0 0 6px;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+  .info-box p {
+    margin: 2px 0;
+    font-size: 12.8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+  }
+  th, td {
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-soft);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .right { text-align: right; }
+  .totals {
+    margin-left: auto;
+    width: 300px;
+    max-width: 100%;
+    border-collapse: collapse;
+  }
+  .totals td {
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .totals tr.grand td {
+    border-top: 2px solid var(--ink);
+    border-bottom: none;
+    font-size: 16px;
+    font-weight: 800;
+    padding-top: 9px;
+    color: var(--brand);
+  }
+  .tax-badge {
+    margin-top: 10px;
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--bg-soft);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .legal-foot {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .legal-foot p { margin: 4px 0; }
+  .legal-foot strong { color: var(--ink); }
+  .legal-foot a { color: var(--brand); }
+  @media (max-width: 600px) {
+    .sheet { padding: 18px; }
+    .info-grid { grid-template-columns: 1fr; }
+    .doc-meta { text-align: left; }
+  }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .no-print { display: none !important; }
+    .sheet {
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      padding: 8px 12px;
+      max-width: none;
+    }
+    .logo { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .info-box, th, .status-pill, .tax-badge {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    @page { margin: 12mm; }
+  }
+</style>
+</head>
+<body>
+<%
+  const taxNotice = (settings && settings.taxNotice) || 'No responsable de IVA';
+  const sellerName = (store && store.legalName) || store.name;
+  const sellerNit = (store && store.nit) || '';
+  const sellerCity = (store && store.city) || 'Medellín, Antioquia';
+  const sellerEmail = (store && store.email) || '';
+  const sellerWhatsapp = (settings && settings.whatsapp) || (store && store.whatsapp) || '';
+  const issuedDate = order.paidAt || order.createdAt || '';
+  const channelLabel = order.source === 'venta_externa'
+    ? 'Venta externa (' + (order.channel || 'presencial') + ')'
+    : 'Tienda web';
+  const paymentLabels = {
+    wompi: 'Wompi (Nequi / PSE / Tarjeta)',
+    manual: 'Transferencia Nequi / Bancolombia',
+    whatsapp: 'Acordado por WhatsApp',
+    efectivo: 'Efectivo',
+    transferencia: 'Transferencia bancaria',
+    datafono: 'Datáfono',
+    otro: 'Otro',
+  };
+  const payLabel = paymentLabels[order.paymentMethod] || order.paymentMethod || 'No especificado';
+%>
+  <div class="toolbar no-print">
+    <a class="btn secondary" href="<%= backUrl %>">← Volver al pedido</a>
+    <button type="button" class="btn" id="btn-print-receipt">Imprimir / Guardar PDF</button>
+  </div>
+
+  <article class="sheet">
+    <header class="head">
+      <div class="brand-block">
+        <img class="logo" src="/assets/img/perfil/2.webp" alt="Logo <%= store.name %>">
+        <div>
+          <h1><%= store.name %></h1>
+          <p class="brand-meta">
+            <strong><%= sellerName %></strong><% if (sellerNit) { %> · C.C. / RUT / NIT: <%= sellerNit %><% } %><br>
+            <%= sellerCity %>, Colombia<br>
+            <% if (sellerEmail) { %><%= sellerEmail %><% } %><% if (sellerEmail && sellerWhatsapp) { %> · <% } %><% if (sellerWhatsapp) { %>WhatsApp +<%= sellerWhatsapp %><% } %>
+          </p>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <p class="doc-title">Comprobante de Venta / Pedido</p>
+        <p class="doc-code"><%= order.code %></p>
+        <span class="status-pill <%= order.status %>"><%= order.status %></span>
+        <p class="brand-meta" style="margin-top:6px;">
+          Emitido: <%= fmtDate(issuedDate) %><br>
+          Canal: <%= channelLabel %>
+        </p>
+      </div>
+    </header>
+
+    <section class="info-grid">
+      <div class="info-box">
+        <h2>Datos del comprador</h2>
+        <p><strong><%= order.customer?.name || 'Cliente' %></strong></p>
+        <% if (order.customer?.document) { %>
+          <p>Documento: <%= order.customer.document %></p>
+        <% } %>
+        <% if (order.customer?.phone) { %><p>Teléfono: <%= order.customer.phone %></p><% } %>
+        <% if (order.customer?.email) { %><p>Correo: <%= order.customer.email %></p><% } %>
+      </div>
+      <div class="info-box">
+        <h2>Entrega y pago</h2>
+        <p>
+          Modalidad:
+          <strong><%= order.deliveryMethod === 'entrega_personal' ? 'Entrega en persona' : 'Envío nacional' %></strong>
+        </p>
+        <% if (order.deliveryMethod !== 'entrega_personal' && order.customer?.address) { %>
+          <p><%= order.customer.address %><% if (order.customer?.city || order.customer?.department) { %> — <%= [order.customer.city, order.customer.department].filter(Boolean).join(', ') %><% } %></p>
+        <% } %>
+        <p>Medio de pago: <strong><%= payLabel %></strong></p>
+        <% if (order.paymentRef) { %><p>Referencia: <%= order.paymentRef %></p><% } %>
+        <% if (order.tracking) { %><p>Guía de envío: <strong><%= order.tracking %></strong></p><% } %>
+      </div>
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Descripción del producto</th>
+          <th class="right" style="width:70px;">Cant.</th>
+          <th class="right" style="width:130px;">Valor unit.</th>
+          <th class="right" style="width:135px;">Total línea</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% (order.items || []).forEach(function (it) {
+          const qty = Number(it.qty) || 1;
+          const unitPrice = it.unitPrice !== undefined ? Number(it.unitPrice) || 0 : Math.round((Number(it.lineTotal) || 0) / qty);
+        %>
+        <tr>
+          <td>
+            <strong><%= it.nombre %></strong>
+            <% if (it.origen === 'spin') { %>
+              <br><small style="color:var(--muted);">Premio Ruleta Spin</small>
+            <% } else if (it.isCombo) { %>
+              <br><small style="color:var(--muted);">Combo promocional</small>
+            <% } %>
+          </td>
+          <td class="right"><%= qty %></td>
+          <td class="right"><%= fmtCOP(unitPrice) %></td>
+          <td class="right"><%= fmtCOP(it.lineTotal) %></td>
+        </tr>
+        <% }); %>
+      </tbody>
+    </table>
+
+    <table class="totals">
+      <tr>
+        <td>Subtotal</td>
+        <td class="right"><%= fmtCOP(order.subtotal) %></td>
+      </tr>
+      <% if (Number(order.discount) > 0) { %>
+      <tr>
+        <td>Descuento<%= order.couponCode ? ' (' + order.couponCode + ')' : '' %></td>
+        <td class="right">- <%= fmtCOP(order.discount) %></td>
+      </tr>
+      <% } %>
+      <tr>
+        <td>Envío</td>
+        <td class="right"><%= order.deliveryMethod === 'entrega_personal' ? '$ 0' : (Number(order.shipping) > 0 ? fmtCOP(order.shipping) : 'Gratis') %></td>
+      </tr>
+      <tr class="grand">
+        <td>Total (COP)</td>
+        <td class="right"><%= fmtCOP(order.total) %></td>
+      </tr>
+    </table>
+
+    <div>
+      <span class="tax-badge">Régimen tributario: <%= taxNotice %></span>
+    </div>
+
+    <footer class="legal-foot">
+      <p><strong>Aviso importante:</strong> Este documento es un comprobante soporte de venta / orden de pedido emitido en formato digital conforme a la <strong>Ley 527 de 1999</strong>. <strong>No constituye factura electrónica de venta validada ante la DIAN.</strong></p>
+      <p><strong>Protección al consumidor (Ley 1480 de 2011):</strong> Todos los productos cuentan con garantía legal (Arts. 7 y 8). Para compras por comercio electrónico aplica el derecho de retracto dentro de los <strong>5 días hábiles</strong> siguientes a la entrega, con reembolso en máximo <strong>15 días calendario</strong> (<strong>Ley 2439 de 2024</strong>), y la reversión del pago conforme al Art. 51 y <strong>Decreto 587 de 2016</strong>.</p>
+      <p><strong>PQRS y Habeas Data (Ley 1581 de 2012):</strong> Sus datos personales se tratan exclusivamente para la gestión de este pedido y atención postventa. Puede radicar consultas, reclamos, retractos o solicitudes de supresión/actualización en <a href="/reversion-de-pago"><%= siteUrl ? siteUrl + '/reversion-de-pago' : '/reversion-de-pago' %></a><% if (sellerEmail) { %> o al correo <strong><%= sellerEmail %></strong><% } %>.</p>
+      <p><strong>Autoridad de vigilancia:</strong> Superintendencia de Industria y Comercio (SIC) — <a href="https://www.sic.gov.co" target="_blank" rel="noopener noreferrer">www.sic.gov.co</a></p>
+    </footer>
+  </article>
+
+  <script src="/assets/js/receipt-print.js" defer></script>
+</body>
+</html>

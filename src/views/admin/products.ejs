@@ -131,7 +131,12 @@
       <td><%= p.categoria %></td>
       <td class="right">
         <strong><%= fmtCOP(p.precio_referencia) %></strong>
-        <% if (admin.isOwner) { %><br><small class="muted">Costo: <%= fmtCOP(p.costo || 0) %></small><% } %>
+        <% if (admin.isOwner) { %>
+          <br><small class="muted">CPP: <%= fmtCOP2(p.costo || 0) %></small>
+          <% if (!p.isCombo && Number(p.ultimo_costo_compra || 0) > Number(p.costo || 0) && Number(p.costo || 0) > 0) { %>
+            <br><span class="badge cancelado" style="font-size:0.68rem;">↑ Últ.: <%= fmtCOP2(p.ultimo_costo_compra) %></span>
+          <% } %>
+        <% } %>
       </td>
       <td class="right"><%= p.stockActual %> uds</td>
       <td>

@@ -7,7 +7,7 @@ import helmet from 'helmet';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
-import { fmtCOP, fmtDate } from './lib/util.js';
+import { fmtCOP, fmtCOP2, fmtDate } from './lib/util.js';
 import { legacyPublicCatalog, ensureCatalogSeeded } from './lib/catalog.js';
 import { loadAdmin, ensureAdminFromEnv } from './lib/auth.js';
 import apiRoutes from './routes/api.js';
@@ -60,6 +60,7 @@ app.use((req, res, next) => {
   res.locals.admin = null;
   res.locals.csrf = '';
   res.locals.fmtCOP = fmtCOP;
+  res.locals.fmtCOP2 = fmtCOP2;
   res.locals.fmtDate = fmtDate;
   res.locals.currentPath = req.path;
   next();
